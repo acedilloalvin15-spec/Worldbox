@@ -1,0 +1,1 @@
+export const updateWorld=(w,cs,e)=>w.tick++;
