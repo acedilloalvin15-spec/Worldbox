@@ -1,10 +1,15 @@
 import { TERRAIN as T, tileAt, setTile, isWalkable, isWater, isLand, randomLandTile, findSpot } from './world.js';
 import { randomInt, chance, pickRandom } from '../utils/random.js';
-import { pushEffect } from './events.js';
+import { logEvent, pushEffect } from './events.js';
 import { SPECIES, STATS } from '../data/creatures/species.js';
 import { isPredatorOf } from '../data/creatures/relationships.js';
 import { chooseAction } from './creatures/decision.js';
-import { createNeeds, updateNeeds, updateSafetyNeed } from './creatures/needs.js';
+import { createNeeds, updateNeeds, updateSafetyNeed, updateSocialNeed } from './creatures/needs.js';
+import { lifecycleStage, updateLifecycle } from './creatures/lifecycle.js';
+import { inheritTraits } from './creatures/genetics.js';
+import { applyPassiveAbilities, combatBonuses, gainExperience } from './creatures/abilities.js';
+import { environmentSignals } from './creatures/environment.js';
+import { groupForCreature, updateCreatureCommunities } from './creatures/communities.js';
 
 export const RACES = ['human', 'elf', 'dwarf', 'orc'];
 export { STATS };
@@ -18,7 +23,8 @@ const NAMES = {
 };
 // Personality traits for the intelligent races. Stat traits apply once at birth; the rest are checked in the sim loop.
 export const TRAITS = {
-  brave: 'Brave', tough: 'Tough', frail: 'Frail', swift: 'Swift', glutton: 'Glutton', wise: 'Long-lived'
+  brave: 'Brave', tough: 'Tough', frail: 'Frail', swift: 'Swift', glutton: 'Glutton',
+  wise: 'Long-lived', resilient: 'Resilient', venomous: 'Venomous', fireproof: 'Fireproof'
 };
 export const hasTrait = (c, t) => !!c.traits && c.traits.includes(t);
 export const isFlyer = c => SPECIES[c.type]?.habitat === 'air';
@@ -43,25 +49,31 @@ export function findCreatureSpawn(w, type, x, y) {
 let nextId = 1;
 export const syncCreatureIds = cs => { nextId = cs.reduce((m, c) => Math.max(m, c.id | 0), 0) + 1; };
 
-export function createCreature(type, x, y, age = 0) {
+export function createCreature(type, x, y, age = 0, inherited = null) {
   const s = STATS[type], race = RACES.includes(type) ? type : null;
   const c = {
     id: nextId++, type, race, x, y, px: x, py: y,
     hp: s.hp, maxHp: s.hp, age, hunger: 0, needs: createNeeds(), intent: 'wander',
+    stage: lifecycleStage(age, s.maxAge), baseStats: { hp: s.hp, attack: s.attack, defense: s.defense },
+    experience: 0, level: 1, abilities: [], groupId: null, groupSize: 1, socialRole: null,
     plague: false, blessed: false, curse: false, frozen: 0,
     attack: s.attack, defense: s.defense, weapons: 0, armor: 0,
     anim: Math.random() * 10, facing: 1, moving: false,
     cd: 0, cool: 0, wait: 0, stuck: 0, tx: null, ty: null, food: null, foodCd: 0, kills: 0
   };
+  c.traits = inherited ? [...inherited.traits] : [];
+  if (inherited?.mutation) c.mutation = inherited.mutation;
   if (race) {
     c.name = pickRandom(NAMES[race]);
-    c.traits = [];
+  }
+  if (race && !inherited) {
     const keys = Object.keys(TRAITS);
     for (let i = 0; i < 2; i++) if (chance(i ? .25 : .55)) { const t = pickRandom(keys); if (!c.traits.includes(t)) c.traits.push(t); }
-    if (c.traits.includes('brave')) c.attack += 2;
-    if (c.traits.includes('tough')) { c.maxHp += 20; c.hp += 20; }
-    if (c.traits.includes('frail')) { c.maxHp -= 15; c.hp -= 15; }
   }
+  if (c.traits.includes('brave')) c.attack += 2;
+  if (c.traits.includes('tough')) { c.maxHp += 20; c.hp += 20; }
+  if (c.traits.includes('frail')) { c.maxHp -= 15; c.hp -= 15; }
+  c.baseStats = { hp: c.maxHp, attack: c.attack, defense: c.defense };
   return c;
 }
 
@@ -154,8 +166,14 @@ function wander(c, w) {
 function strike(a, t, effects) {
   if (a.cd > 0) return;
   a.cd = a.type === 'dragon' ? 7 : 4;
-  t.hp -= Math.max(1, a.attack + a.weapons * 2 - t.defense * .5);
-  if (t.hp <= 0) a.kills = (a.kills || 0) + 1;
+  const attackBonus = combatBonuses(a, Math.max(0, (a.groupSize || 1) - 1));
+  const defenseBonus = combatBonuses(t).defense;
+  const venom = hasTrait(a, 'venomous') ? 3 : 0;
+  t.hp -= Math.max(1, a.attack + attackBonus.attack + a.weapons * 2 - (t.defense + defenseBonus) * .5 + venom);
+  const killed = t.hp <= 0;
+  if (killed) a.kills = (a.kills || 0) + 1;
+  const unlocked = gainExperience(a, SPECIES[a.type], killed ? 6 : 1);
+  if (unlocked.length) a.lastAbility = unlocked[unlocked.length - 1].name;
   pushEffect(effects, 'hit', t.x, t.y, 6);
   if (t.type === 'sheep' || a.type === 'wolf' || a.type === 'dragon') a.hunger = Math.max(0, a.hunger - (t.type === 'sheep' ? 14 : 8));
 }
@@ -195,18 +213,19 @@ function findFood(c, w) {
 
 function eat(c, w) {
   const x = Math.round(c.x), y = Math.round(c.y), t = tileAt(w, x, y);
+  const efficiency = c.abilities?.includes('forager') ? 1.2 : 1;
   if (t === T.BERRY && hasDiet(c, 'berries') && c.hunger > 10) {
-    c.hunger = Math.max(0, c.hunger - 20);
+    c.hunger = Math.max(0, c.hunger - 20 * efficiency);
     if (chance(.2)) setTile(w, x, y, T.GRASS);
   } else if ((t === T.GRASS || t === T.BURNT) && hasDiet(c, 'grass') && c.hunger > 20) {
-    c.hunger = Math.max(0, c.hunger - .25);
+    c.hunger = Math.max(0, c.hunger - .25 * efficiency);
   } else if (t === T.FOREST && hasDiet(c, 'forest') && c.hunger > 40 && chance(.05)) {
-    c.hunger = Math.max(0, c.hunger - 4);
+    c.hunger = Math.max(0, c.hunger - 4 * efficiency);
   }
   if (hasDiet(c, 'fish') && c.hunger > 30) {
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
       if (tileAt(w, x + dx, y + dy) === T.FISH) {
-        c.hunger = Math.max(0, c.hunger - 22);
+        c.hunger = Math.max(0, c.hunger - 22 * efficiency);
         if (chance(.15)) setTile(w, x + dx, y + dy, T.WATER);
         return;
       }
@@ -220,20 +239,29 @@ function validFoodTarget(c, w, food) {
     Math.hypot(food.sourceX - food.x, food.sourceY - food.y) <= 1.5;
 }
 
-function perceive(c, w, grid, species) {
+function perceive(c, w, grid, species, weather) {
   const threat = species.behavior.threatRange
     ? nearest(grid, c, species.behavior.threatRange, o => isPredatorOf(o.type, c.type))
     : null;
-  const prey = species.behavior.huntRange
-    ? nearest(grid, c, species.behavior.huntRange, o => isPredatorOf(c.type, o.type))
+  const huntRange = species.behavior.huntRange + (c.abilities?.includes('keen_senses') ? 2 : 0);
+  const prey = huntRange
+    ? nearest(grid, c, huntRange, o => isPredatorOf(c.type, o.type))
     : null;
+  const companion = nearest(grid, c, 10, o => o.type === c.type);
+  const signals = environmentSignals(w, c, species, weather);
+  const group = groupForCreature(w, c);
+  const defend = !!(group && species.community?.defend && group.memberIds.length >= 3 &&
+    Math.hypot(group.x - c.x, group.y - c.y) <= group.radius);
   if (c.hunger >= species.behavior.foodThreshold) {
     if (c.food && !validFoodTarget(c, w, c.food)) c.food = null;
     if (!c.food && --c.foodCd <= 0) { c.food = findFood(c, w); c.foodCd = 10; }
   } else {
     c.food = null;
   }
-  return { threat, prey, food: c.food };
+  return {
+    threat, prey, food: c.food, companion, defend: defend && threat,
+    sleeping: signals.sleeping, shelter: signals.shelter, migrate: signals.migrate
+  };
 }
 
 function executeAction(c, action, w, effects) {
@@ -247,6 +275,13 @@ function executeAction(c, action, w, effects) {
     const result = stepTo(c, action.target.x, action.target.y, w, 1.15);
     if (result === BLOCKED && ++c.stuck > 6) { c.food = null; c.foodCd = 40; c.stuck = 0; }
     if (result === ARRIVED) eat(c, w);
+  } else if (action.type === 'socialize') {
+    stepTo(c, action.target.x, action.target.y, w, .75);
+  } else if (action.type === 'defend') {
+    chase(c, action.target, w, effects, 1.1);
+  } else if (action.type === 'shelter' || action.type === 'migrate') {
+    const result = stepTo(c, action.target.x, action.target.y, w, .9);
+    if (result === ARRIVED && action.type === 'migrate') c.intent = 'settling';
   } else if (action.type === 'rest') {
     c.tx = null;
   } else {
@@ -254,13 +289,27 @@ function executeAction(c, action, w, effects) {
   }
 }
 
-export function updateCreatures(w, cs, effects = [], h = []) {
+export function updateCreatures(w, cs, effects = [], h = [], weather = null) {
+  updateCreatureCommunities(w, cs);
   const grid = buildGrid(cs), counts = countTypes(cs), out = [], born = [];
   for (const c of cs) {
-    const species = SPECIES[c.type], s = species.stats, wasMoving = c.moving;
+    let species = SPECIES[c.type], s = species.stats, wasMoving = c.moving;
     c.px = c.x; c.py = c.y; c.moving = false;
     c.age++;
+    const lifecycle = updateLifecycle(c, species, SPECIES);
+    if (lifecycle.evolution) {
+      counts[c.evolvedFrom] = Math.max(0, (counts[c.evolvedFrom] || 1) - 1);
+      counts[c.type] = (counts[c.type] || 0) + 1;
+      species = SPECIES[c.type];
+      s = species.stats;
+      pushEffect(effects, 'levelup', c.x, c.y, 16);
+      logEvent(h, w, `${species.label} evolved from ${SPECIES[c.evolvedFrom].label}.`, 'good');
+    }
     updateNeeds(c, species, wasMoving);
+    updateSocialNeed(c, nearest(grid, c, 8, o => o.type === c.type));
+    const newAbilities = gainExperience(c, species, .05);
+    if (newAbilities.length) c.lastAbility = newAbilities[newAbilities.length - 1].name;
+    applyPassiveAbilities(c);
     if (c.cd > 0) c.cd--;
     if (c.age > s.maxAge * (c.blessed ? 1.4 : 1) * (hasTrait(c, 'wise') ? 1.3 : 1) || c.hunger >= 100 || c.hp <= 0) {
       pushEffect(effects, 'death', c.x, c.y, 12);
@@ -276,7 +325,7 @@ export function updateCreatures(w, cs, effects = [], h = []) {
 
     const rx = Math.round(c.x), ry = Math.round(c.y);
     if (!canTraverse(c, w, rx, ry) && !safeMove(c, w, c.x, c.y)) c.hp -= 5; // flooded creatures seek valid habitat or drown
-    if (w.fire.has(`${rx},${ry}`)) { c.hp -= 7; c.tx = null; }
+    if (w.fire.has(`${rx},${ry}`) && !hasTrait(c, 'fireproof')) { c.hp -= 7; c.tx = null; }
     eat(c, w);
 
     if (c.type === 'dragon' && chance(.08)) {
@@ -292,16 +341,23 @@ export function updateCreatures(w, cs, effects = [], h = []) {
       if (chance(.4)) { const o = nearest(grid, c, 4, o => o.race && o.hp < o.maxHp); if (o) o.hp = Math.min(o.maxHp, o.hp + 8); }
     }
 
-    const signals = perceive(c, w, grid, species);
+    const signals = perceive(c, w, grid, species, weather);
     updateSafetyNeed(c, signals.threat);
-    executeAction(c, chooseAction(c, species, signals), w, effects);
+    const action = chooseAction(c, species, signals);
+    executeAction(c, action, w, effects);
     c.x = Math.max(0, Math.min(w.width - 1, c.x)); c.y = Math.max(0, Math.min(w.height - 1, c.y));
 
     if (c.cool > 0) c.cool--;
-    else if (c.hunger < 40 && c.age > 80 && counts[c.type] + born.length < s.cap && chance(1.4 / s.reproduction)) {
-      if (nearest(grid, c, 5, o => o.type === c.type && o.age > 80)) {   // breeding needs a mate
-        born.push(createCreature(c.type, c.x, c.y));
+    else if (c.hunger < 40 && c.stage === 'adult' && c.needs.energy > 25 &&
+      (counts[c.type] || 0) + born.filter(child => child.type === c.type).length < s.cap &&
+      chance(1.4 / s.reproduction)) {
+      const mate = nearest(grid, c, 5, o => o.type === c.type && o.stage === 'adult');
+      if (mate) {   // breeding needs a nearby adult mate
+        born.push(createCreature(c.type, c.x, c.y, 0, inheritTraits(c, mate, species)));
         c.cool = Math.round(s.reproduction * .5);
+        c.needs.social = 0;
+        mate.needs.social = 0;
+        mate.cool = Math.round(s.reproduction * .5);
       }
     }
     out.push(c);

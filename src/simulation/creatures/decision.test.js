@@ -56,6 +56,11 @@ test('needs retain hunger compatibility while tracking energy', () => {
   updateNeeds(c, SPECIES.human, true);
   assert.equal(c.hunger, SPECIES.human.stats.hungerRate);
   assert.equal(c.needs.energy, 99.92);
+
+  const savedCreature = { hunger: 0, needs: { safety: 10 } };
+  updateNeeds(savedCreature, SPECIES.human, false);
+  assert.equal(savedCreature.needs.energy, 100);
+  assert.equal(savedCreature.needs.social, 0);
 });
 
 test('configured fantasy creatures have spawn controls and renderable sprite sheets', () => {

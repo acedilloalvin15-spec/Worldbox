@@ -68,3 +68,11 @@ a day/night cycle and a full set of god powers. All art is generated at runtime;
 - Directional species relationships are configured in `src/data/creatures/relationships.js`; unspecified pairs are neutral.
 - `src/simulation/creatures/` separates needs from action scoring. Hunting requires both a configured predator relationship and sufficient hunger; nearby predators raise the safety priority.
 - The Life tool category exposes the configured fantasy roster for spawning, with generated pixel-art sprites and inspectable AI intent/needs.
+
+### Living ecosystem
+- Creatures age through juvenile, adult, and elder stages; species can define condition-based evolution paths, inherited traits, and mutation rates.
+- Species can define skill trees, social group rules, territories, activity schedules, shelter needs, and migration conditions. Group territories report local food, wood, and stone.
+- Weather and day/night affect routines. Creatures consider hunger, energy, safety, and social needs; relationships remain neutral unless a predator/prey or other relationship is configured.
+- The Fantasy tools include scaled boss encounters and a place/weather-gated legendary call. Rare legendary species also have weighted, cooldown-based natural spawn rules.
+- Inspect creatures to see lifecycle stage, level, abilities, group territory, and boss/legendary status. Older v2 saves initialize new fields as creatures continue simulating.
+- Run focused checks with `node --test src/simulation/creatures/*.test.js`.

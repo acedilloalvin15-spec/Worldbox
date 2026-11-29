@@ -8,6 +8,8 @@ import { pushEffect, logEvent } from './events.js';
 import { POWERS } from '../data/powers.js';
 import { SPECIES } from '../data/creatures/species.js';
 import { findCreatureSpawn } from './creatures.js';
+import { spawnBoss, spawnLegendaryAt } from './creatures/encounters.js';
+import { BOSS_ARCHETYPES } from '../data/creatures/encounters.js';
 
 const SPELLS = new Set(['heal', 'bless', 'curse', 'fireball', 'freeze', 'teleport', 'summon_dragon', 'summon_unicorn']);
 const WEATHER = new Set(['rain', 'storm', 'snow', 'heatwave', 'tornado']);
@@ -57,6 +59,15 @@ export function applyPower(w, cs, effects, power, cx, cy, brush, civs = [], weat
     return;
   }
   if (TERRAIN_POWERS.has(power)) { paintTerrain(w, power, cx, cy, brush); return; }
+
+  if (BOSS_ARCHETYPES[power]) {
+    spawnBoss(w, cs, effects, h, power, cx, cy);
+    return;
+  }
+  if (power === 'legendary_spawn') {
+    spawnLegendaryAt(w, cs, effects, h, weather, cx, cy);
+    return;
+  }
 
   if (SPAWNS.has(power)) {
     const n = 1 + Math.floor((brush - 1) / 4);          // bigger brush, bigger group

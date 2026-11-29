@@ -20,7 +20,7 @@ export function showHelpModal() {
     <b>Camera:</b> right-drag, middle-drag, or hold Space and drag to pan. WASD or arrows also pan. Scroll to zoom. Click the minimap to jump.<br><br>
     <b>Kingdoms:</b> every settlement is a kingdom with its own banner colour. Its land is tinted and outlined on the map; roofs and flags use the same colour. Press B or use the Borders button to hide the political map. Neighbours may swear alliances (dotted lines), allies join each other's wars, a beaten kingdom can be conquered into its enemy's realm, and subjects sometimes rebel. Orcs start fights more often.<br><br><b>Keys:</b> P pauses, 1 to 4 set speed, [ and ] change brush size, M mutes, B toggles borders, Esc returns to Inspect.<br><br>
     <b>Food:</b> berries, fish (eaten from the shore), forests and sheep feed the intelligent races.<br><br>
-    <b>Creature AI:</b> open the Life category to spawn fantasy species. Inspect a creature to see its current intent, energy and safety need.<br><br>
+    <b>Creature AI:</b> open the Life category to spawn species. Creatures respond to hunger, energy, safety, social needs, relationships, time and weather. Inspect one to see its life stage, abilities, group territory or boss/legendary status. Use Fantasy tools for boss encounters or call a legendary where its environment allows.<br><br>
     <b>Military:</b> food and wood make weapons; stone makes armor and towers. Strong neighbours may go to war.<br><br>
     <b>Night:</b> the world darkens at night; campfires and flames keep glowing.</p>
     <button class="btn" id="closeHelp">Close</button></div></div>`);

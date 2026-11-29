@@ -4,6 +4,7 @@ import { applyPower, updateEffects } from './simulation/effects.js';
 import { updateWorld } from './simulation/engine.js';
 import { createWeather } from './simulation/weather.js';
 import { syncSettlementIds } from './simulation/civilizations.js';
+import { updateLegendarySpawner } from './simulation/creatures/encounters.js';
 import { logEvent } from './simulation/events.js';
 import { POWERS } from './data/powers.js';
 import { renderWorld, renderMinimap } from './ui/canvas.js';
@@ -147,7 +148,7 @@ function paintAt(e, first) {
   for (let i = before; i < effects.length; i++) effects[i].sounded = true;   // player effects already have their own sound
   if (first) {
     if (['lightning', 'meteor', 'earthquake', 'fireball', 'plague'].includes(power)) sfx.disaster();
-    else if (['heal', 'bless', 'curse', 'freeze', 'teleport', 'summon_dragon', 'summon_unicorn'].includes(power)) sfx.magic();
+    else if (['heal', 'bless', 'curse', 'freeze', 'teleport', 'summon_dragon', 'summon_unicorn', 'boss_dragon', 'boss_hydra', 'boss_leviathan', 'legendary_spawn'].includes(power)) sfx.magic();
     else sfx.spawn();
   }
 }
@@ -212,7 +213,7 @@ const refreshHud = () => updateHud({ world, creatures, speed, paused, civs, weat
 function refreshUi(force = false) {
   updateSidebar(POWERS, power, brush);
   if (selection && (selection.kind === 'creature' ? !creatures.includes(selection.ref) : !civs.includes(selection.ref))) selection = null;
-  const insp = renderInspector({ selection, civs }), hist = renderHistory(history);
+  const insp = renderInspector({ selection, civs, world }), hist = renderHistory(history);
   if (force || insp !== lastInspector) { $('#inspector').innerHTML = insp; lastInspector = insp; }
   if (force || hist !== lastHistory) {
     const old = $('#history .history')?.scrollTop || 0;
@@ -225,7 +226,8 @@ function refreshUi(force = false) {
 const EFFECT_SFX = { battle: sfx.battle, build: sfx.build, lightning: sfx.disaster, meteor: sfx.disaster, earthquake: sfx.disaster, tornado: sfx.disaster };
 function stepSim() {
   updateWorld(world);
-  updateCreatures(world, creatures, effects, history);
+  updateCreatures(world, creatures, effects, history, weather);
+  updateLegendarySpawner(world, creatures, effects, history, weather);
   updateEffects(world, creatures, effects, civs, weather, history);
 }
 
