@@ -1,11 +1,88 @@
-import { randomInt,chance } from '../utils/random.js';
-export const WORLD_WIDTH=160,WORLD_HEIGHT=110,TILE_SIZE=14;
-export const TERRAIN={DEEP_WATER:0,WATER:1,SAND:2,GRASS:3,FOREST:4,MOUNTAIN:5,BURNT:6,BERRY:7,FISH:8};
-const COLORS={0:'#0f3556',1:'#1f6f91',2:'#d8c08a',3:'#4b8b41',4:'#256b31',5:'#6b6b6b',6:'#38251c',7:'#7a4f9e',8:'#59d0ff'};
-export function createWorld(){const tiles=new Array(WORLD_WIDTH*WORLD_HEIGHT).fill(TERRAIN.DEEP_WATER),cx=WORLD_WIDTH/2,cy=WORLD_HEIGHT/2;for(let y=0;y<WORLD_HEIGHT;y++)for(let x=0;x<WORLD_WIDTH;x++){const d=Math.hypot((x-cx)/(WORLD_WIDTH*.42),(y-cy)/(WORLD_HEIGHT*.42)),n=Math.sin(x*.18)*Math.cos(y*.15)*.18+Math.sin((x+y)*.09)*.1,v=d+n;let t=TERRAIN.DEEP_WATER;if(v<.82)t=TERRAIN.WATER;if(v<.68)t=TERRAIN.SAND;if(v<.58)t=TERRAIN.GRASS;if(v<.42)t=chance(.28)?TERRAIN.FOREST:TERRAIN.GRASS;if(v<.22)t=TERRAIN.MOUNTAIN;tiles[y*WORLD_WIDTH+x]=t}for(let i=0;i<240;i++){const x=randomInt(0,WORLD_WIDTH-1),y=randomInt(0,WORLD_HEIGHT-1);if(tiles[y*WORLD_WIDTH+x]===TERRAIN.GRASS)tiles[y*WORLD_WIDTH+x]=TERRAIN.BERRY}for(let i=0;i<160;i++){const x=randomInt(0,WORLD_WIDTH-1),y=randomInt(0,WORLD_HEIGHT-1);if(tiles[y*WORLD_WIDTH+x]===TERRAIN.WATER)tiles[y*WORLD_WIDTH+x]=TERRAIN.FISH}return{width:WORLD_WIDTH,height:WORLD_HEIGHT,tiles,fire:new Set(),tick:0}}
-export const tileAt=(w,x,y)=>x<0||y<0||x>=w.width||y>=w.height?TERRAIN.DEEP_WATER:w.tiles[y*w.width+x];
-export const setTile=(w,x,y,t)=>{if(x>=0&&y>=0&&x<w.width&&y<w.height)w.tiles[y*w.width+x]=t};
-export const isLand=t=>t!==TERRAIN.DEEP_WATER&&t!==TERRAIN.WATER&&t!==TERRAIN.FISH;
-export const isWalkable=t=>t===TERRAIN.GRASS||t===TERRAIN.FOREST||t===TERRAIN.SAND||t===TERRAIN.BURNT||t===TERRAIN.BERRY;
-export const colorFor=t=>COLORS[t];
-export function randomLandTile(w){for(let i=0;i<600;i++){const x=randomInt(0,w.width-1),y=randomInt(0,w.height-1);if(isWalkable(tileAt(w,x,y)))return{x,y}}return{x:w.width>>1,y:w.height>>1}}
+import { randomInt, chance } from '../utils/random.js';
+
+export const WORLD_WIDTH = 160, WORLD_HEIGHT = 110, TILE_SIZE = 16;
+export const TERRAIN = { DEEP_WATER: 0, WATER: 1, SAND: 2, GRASS: 3, FOREST: 4, MOUNTAIN: 5, BURNT: 6, BERRY: 7, FISH: 8, ICE: 9 };
+const T = TERRAIN;
+
+// Used by the minimap (the main view uses the tile atlas in ui/tiles.js).
+const COLORS = {
+  0: '#0d3253', 1: '#1f78a0', 2: '#e0c88f', 3: '#4f9144', 4: '#2f6f35',
+  5: '#85868c', 6: '#3b2b24', 7: '#8a5bb8', 8: '#59d0ff', 9: '#cfeefa'
+};
+export const colorFor = t => COLORS[t] ?? COLORS[3];
+
+// ---- smooth value noise (fixes the speckled terrain from per-tile random()) ----
+function hash(x, y, s) {
+  let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(s, 2147483647)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+const smooth = t => t * t * (3 - 2 * t);
+function noise(x, y, s) {
+  const x0 = Math.floor(x), y0 = Math.floor(y), fx = smooth(x - x0), fy = smooth(y - y0);
+  const a = hash(x0, y0, s), b = hash(x0 + 1, y0, s), c = hash(x0, y0 + 1, s), d = hash(x0 + 1, y0 + 1, s);
+  return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
+}
+function fbm(x, y, s, octaves = 4) {
+  let v = 0, amp = .5, f = 1, sum = 0;
+  for (let i = 0; i < octaves; i++) { v += noise(x * f, y * f, s + i * 17) * amp; sum += amp; amp *= .5; f *= 2; }
+  return v / sum;
+}
+
+export function createWorld() {
+  const W = WORLD_WIDTH, H = WORLD_HEIGHT, tiles = new Array(W * H).fill(T.DEEP_WATER);
+  const seed = randomInt(1, 99999), cx = W / 2, cy = H / 2;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const d = Math.hypot((x - cx) / (W * .47), (y - cy) / (H * .47));
+    const e = fbm(x * .05, y * .05, seed) * .5 + (1 - Math.pow(d, 1.7)) * .8 - .2;
+    let t = T.DEEP_WATER;
+    if (e >= .18) t = T.WATER;
+    if (e >= .30) t = T.SAND;
+    if (e >= .35) {
+      const moisture = fbm(x * .08, y * .08, seed + 900);
+      const ridge = fbm(x * .07, y * .07, seed + 500);
+      t = T.GRASS;
+      if (moisture > .53 && (moisture > .6 || chance(.5))) t = T.FOREST;
+      if ((e > .55 && ridge > .61) || e > .86) t = T.MOUNTAIN;
+    }
+    tiles[y * W + x] = t;
+  }
+  // berries grow in clumps, fish in the shallows
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x;
+    if (tiles[i] === T.GRASS && fbm(x * .2, y * .2, seed + 1300) > .62 && chance(.5)) tiles[i] = T.BERRY;
+    else if (tiles[i] === T.WATER && chance(.05)) tiles[i] = T.FISH;
+  }
+  return { width: W, height: H, tiles, fire: new Set(), tick: 0 };
+}
+
+export const tileAt = (w, x, y) => x < 0 || y < 0 || x >= w.width || y >= w.height ? T.DEEP_WATER : w.tiles[y * w.width + x];
+export const setTile = (w, x, y, t) => { if (x >= 0 && y >= 0 && x < w.width && y < w.height) w.tiles[y * w.width + x] = t; };
+export const isWater = t => t === T.DEEP_WATER || t === T.WATER || t === T.FISH;
+export const isLand = t => !isWater(t) && t !== T.ICE;
+export const isWalkable = t => t === T.GRASS || t === T.FOREST || t === T.SAND || t === T.BURNT || t === T.BERRY || t === T.ICE;
+export const isFlammable = t => t === T.GRASS || t === T.FOREST || t === T.SAND || t === T.BERRY;
+
+export function countNear(w, x, y, r, type) {
+  let n = 0;
+  for (let j = y - r; j <= y + r; j++) for (let i = x - r; i <= x + r; i++) if (tileAt(w, i, j) === type) n++;
+  return n;
+}
+
+export function randomLandTile(w) {
+  for (let i = 0; i < 800; i++) {
+    const x = randomInt(0, w.width - 1), y = randomInt(0, w.height - 1);
+    if (isWalkable(tileAt(w, x, y))) return { x, y };
+  }
+  for (let y = 0; y < w.height; y++) for (let x = 0; x < w.width; x++) if (isWalkable(tileAt(w, x, y))) return { x, y };
+  return { x: w.width >> 1, y: w.height >> 1 };
+}
+
+// Find a walkable tile that satisfies `test` (e.g. "mountain within 4 tiles").
+export function findSpot(w, test, tries = 1500) {
+  for (let i = 0; i < tries; i++) {
+    const x = randomInt(2, w.width - 3), y = randomInt(2, w.height - 3);
+    if (isWalkable(tileAt(w, x, y)) && test(x, y)) return { x, y };
+  }
+  return randomLandTile(w);
+}

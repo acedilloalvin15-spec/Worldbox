@@ -1,34 +1,256 @@
-import { createWorld,WORLD_WIDTH,WORLD_HEIGHT,TILE_SIZE } from './simulation/world.js';
-import { spawnCreature,updateCreatures } from './simulation/creatures.js';
-import { applyPower,updateEffects } from './simulation/effects.js';
+import { createWorld, WORLD_WIDTH, WORLD_HEIGHT, TILE_SIZE as TS, TERRAIN as T, countNear } from './simulation/world.js';
+import { spawnGroup, spawnCreature, updateCreatures, syncCreatureIds } from './simulation/creatures.js';
+import { applyPower, updateEffects } from './simulation/effects.js';
 import { updateWorld } from './simulation/engine.js';
 import { createWeather } from './simulation/weather.js';
+import { syncSettlementIds } from './simulation/civilizations.js';
+import { logEvent } from './simulation/events.js';
 import { POWERS } from './data/powers.js';
-import { renderWorld,renderMinimap } from './ui/canvas.js';
-import { renderSidebar,bindSidebar,renderHud,bindHud } from './ui/hud.js';
-import { renderInspector,bindInspector,renderHistory } from './ui/panels.js';
-import { showStartModal,showHelpModal } from './ui/modals.js';
-import { saveGame,loadGame,clearSave,hasSave } from './utils/storage.js';
-import { sfx,setMuted } from './utils/audio.js';
-let world,creatures,effects,civilizations=[],weather=null,history=[],selectedPower='inspect',brushSize=3,speed=1,paused=false,running=false,lastTime=0,accumulator=0,muted=false,camera={x:0,y:0,zoom:1,selection:null},selectedCreature=null,selectedSettlement=null,panning=false,panStart=null;const TICK=100;
-function startNewWorld(){world=createWorld();creatures=[];effects=[];civilizations=[];weather=createWeather();history=[];speed=1;paused=false;selectedPower='inspect';camera={x:0,y:0,zoom:1,selection:null};for(let i=0;i<18;i++)spawnCreature(creatures,world,'human');for(let i=0;i<12;i++)spawnCreature(creatures,world,'elf');for(let i=0;i<9;i++)spawnCreature(creatures,world,'dwarf');for(let i=0;i<24;i++)spawnCreature(creatures,world,'sheep');for(let i=0;i<8;i++)spawnCreature(creatures,world,'wolf');history.push({tick:0,text:'A new world has been created.',tone:'good'});persist();startLoop()}
-function continueWorld(){const s=loadGame();if(!s)return startNewWorld();world=s.world;creatures=s.creatures;effects=s.effects||[];civilizations=s.civilizations||[];weather=s.weather||createWeather();history=s.history||[];startLoop()}
-const persist=()=>saveGame({world,creatures,effects,civilizations,weather,history});
-function startLoop(){app.innerHTML=`<div class="topbar"><h1>Godbox</h1><div id="hud"></div></div><div class="layout"><aside id="sidebar"></aside><div class="center"><canvas id="world" class="world"></canvas><div class="controls" id="controls"></div><canvas id="minimap" class="minimap" width="190" height="130"></canvas></div><aside id="rightbar"></aside></div>`;refreshSidebar();refreshHud();refreshPanels();const canvas=document.querySelector('#world');canvas.width=canvas.clientWidth;canvas.height=canvas.clientHeight;canvas.addEventListener('pointerdown',onDown);canvas.addEventListener('pointermove',onMove);window.addEventListener('pointerup',()=>panning=false);canvas.addEventListener('wheel',onWheel,{passive:false});canvas.addEventListener('contextmenu',e=>e.preventDefault());window.addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();panning=true}});window.addEventListener('keyup',e=>{if(e.code==='Space')panning=false});running=true;lastTime=performance.now();requestAnimationFrame(loop)}
-const refreshSidebar=()=>{renderSidebar(POWERS,selectedPower,brushSize);bindSidebar({onSelect:setPower,onBrush:setBrush,onNewWorld:onNewWorld,onHelp:showHelpModal})};
-const refreshHud=()=>{renderHud(world,creatures,speed,paused,civilizations,weather,muted);bindHud({onSpeed:setSpeed,onPause:togglePause,onMute:toggleMute,onSave:persist,onReset:onNewWorld})};
-const refreshPanels=()=>{document.querySelector('#rightbar').innerHTML=renderInspector({selectedCreature,selectedSettlement})+renderHistory(history);bindInspector(onPriority)};
-function setPower(id){selectedPower=id;selectedCreature=null;selectedSettlement=null;camera.selection=null;refreshSidebar();refreshPanels();sfx.select()}
-function setBrush(size){brushSize=size;refreshSidebar()}
-function setSpeed(v){speed=v;paused=false;refreshHud();sfx.select()}
-function togglePause(){paused=!paused;refreshHud()}
-function toggleMute(){muted=!muted;setMuted(muted);refreshHud()}
-function onNewWorld(){if(confirm('Create a new world? Current progress will be replaced.')){clearSave();startNewWorld()}}
-function onPriority(priority){if(selectedSettlement){selectedSettlement.priority=priority;history.push({tick:world.tick,text:`${selectedSettlement.name} will focus on ${priority}.`,tone:'warn'});refreshPanels();sfx.select()}}
-function screenToWorld(e){const r=e.currentTarget.getBoundingClientRect();return{x:(e.clientX-r.left)/camera.zoom+camera.x,y:(e.clientY-r.top)/camera.zoom+camera.y}}
-function onDown(e){if(panning||e.button===2){panning=true;panStart={x:e.clientX,y:e.clientY,cx:camera.x,cy:camera.y};return}const p=screenToWorld(e),tx=Math.floor(p.x/TILE_SIZE),ty=Math.floor(p.y/TILE_SIZE);if(selectedPower==='inspect'){selectedCreature=creatures.find(c=>Math.hypot(c.x-tx,c.y-ty)<1.5)||null;selectedSettlement=civilizations.find(s=>Math.hypot(s.x-tx,s.y-ty)<2.5)||null;camera.selection=selectedCreature||selectedSettlement?{x:selectedCreature?.x??selectedSettlement.x,y:selectedCreature?.y??selectedSettlement.y}:null;refreshPanels();sfx.select();return}applyPower(world,creatures,effects,selectedPower,tx,ty,brushSize,civilizations,weather,history);if(['lightning','meteor','earthquake','fireball'].includes(selectedPower))sfx.disaster();else if(['heal','bless','curse','freeze','teleport','summon_dragon','summon_unicorn'].includes(selectedPower))sfx.magic();else sfx.spawn();persist()}
-function onMove(e){if(panning&&panStart){camera.x=Math.max(0,Math.min(WORLD_WIDTH-10,panStart.cx-(e.clientX-panStart.x)/camera.zoom));camera.y=Math.max(0,Math.min(WORLD_HEIGHT-10,panStart.cy-(e.clientY-panStart.y)/camera.zoom))}}
-function onWheel(e){e.preventDefault();const before=screenToWorld(e);camera.zoom=Math.max(.5,Math.min(4,camera.zoom*(e.deltaY<0?1.12:.89)));const after=screenToWorld(e);camera.x=Math.max(0,Math.min(WORLD_WIDTH-10,camera.x+before.x-after.x));camera.y=Math.max(0,Math.min(WORLD_HEIGHT-10,camera.y+before.y-after.y))}
-function loop(time){if(!running)return;const delta=time-lastTime;lastTime=time;if(!paused){accumulator+=delta*speed;while(accumulator>=TICK){updateWorld(world,creatures,effects);updateCreatures(world,creatures);updateEffects(world,creatures,effects,civilizations,weather,history);accumulator-=TICK}}renderWorld(document.querySelector('#world'),world,creatures,effects,civilizations,camera,time);renderMinimap(document.querySelector('#minimap'),world,civilizations,camera);refreshHud();requestAnimationFrame(loop)}
-function boot(){app.innerHTML='';showStartModal({hasSave:hasSave(),onNew:startNewWorld,onContinue:continueWorld,onHelp:showHelpModal})}
+import { renderWorld, renderMinimap } from './ui/canvas.js';
+import { buildSidebar, updateSidebar, buildHud, updateHud, resetHudCache } from './ui/hud.js';
+import { renderInspector, renderHistory } from './ui/panels.js';
+import { showStartModal, showHelpModal, showToast } from './ui/modals.js';
+import { saveGame, loadGame, clearSave, hasSave } from './utils/storage.js';
+import { sfx, setMuted } from './utils/audio.js';
+import { clamp } from './utils/random.js';
+
+const app = document.querySelector('#app');
+const TICK = 100, MAX_STEPS = 30, AUTOSAVE_MS = 20000;
+const WORLD_W = WORLD_WIDTH * TS, WORLD_H = WORLD_HEIGHT * TS;
+
+let world, creatures = [], effects = [], civs = [], weather, history = [];
+let power = 'inspect', brush = 3, speed = 1, paused = false, muted = false, borders = true;
+let camera = { x: 0, y: 0, zoom: 1 }, selection = null, cursor = null;
+let rafId = 0, lastTime = 0, acc = 0, lastPanel = 0, lastHud = 0, lastSave = 0;
+let view = { w: 800, h: 600 }, canvas, mini, resizeObs = null;
+let panning = null, painting = false, lastPaint = 0, spaceDown = false, inputBound = false;
+const keys = new Set();
+let lastInspector = '', lastHistory = '';
+
+const $ = s => document.querySelector(s);
+const powerDef = () => POWERS.find(p => p.id === power);
+
+// ---------- world lifecycle ----------
+function startNewWorld() {
+  world = createWorld(); creatures = []; effects = []; civs = []; weather = createWeather(); history = [];
+  speed = 1; paused = false; power = 'inspect'; selection = null;
+  const nearTiles = (type, r) => (x, y) => countNear(world, x, y, r, type) > 0;
+  for (let i = 0; i < 2; i++) spawnGroup(creatures, world, 'human', 5);
+  for (let i = 0; i < 2; i++) spawnGroup(creatures, world, 'elf', 4, nearTiles(T.FOREST, 3));
+  const hillFood = (x, y) => countNear(world, x, y, 4, T.MOUNTAIN) > 0 && countNear(world, x, y, 7, T.BERRY) + countNear(world, x, y, 7, T.FOREST) > 3;
+  for (let i = 0; i < 2; i++) spawnGroup(creatures, world, 'dwarf', 4, hillFood);
+  for (let i = 0; i < 2; i++) spawnGroup(creatures, world, 'orc', 4, hillFood);
+  for (let i = 0; i < 6; i++) spawnGroup(creatures, world, 'sheep', 4);
+  for (let i = 0; i < 2; i++) spawnGroup(creatures, world, 'wolf', 3);
+  logEvent(history, world, 'A new world has been created.', 'good');
+  persist(); beginSession();
+}
+
+function continueWorld() {
+  const s = loadGame();
+  if (!s) { showToast('Could not read the saved world. Starting a new one.'); return startNewWorld(); }
+  world = s.world; creatures = s.creatures; effects = []; civs = s.civilizations || []; weather = s.weather || createWeather(); history = s.history || [];
+  syncCreatureIds(creatures); syncSettlementIds(civs);
+  speed = 1; paused = false; power = 'inspect'; selection = null;
+  beginSession();
+}
+
+const persist = () => saveGame({ world, creatures, civilizations: civs, weather, history });
+function manualSave() { showToast(persist() ? 'World saved' : 'Could not save: browser storage is unavailable'); sfx.save(); }
+
+function onNewWorld() {
+  if (confirm('Create a new world? Current progress will be replaced.')) { clearSave(); startNewWorld(); }
+}
+
+// ---------- DOM + loop ----------
+function beginSession() {
+  cancelAnimationFrame(rafId); resizeObs?.disconnect(); resetHudCache(); lastInspector = lastHistory = '';
+  app.innerHTML = `<div class="topbar"><div class="brand"><span class="logo"></span><h1>Godbox</h1></div><div id="badges" class="badges"></div></div>
+    <div class="layout"><aside id="sidebar" class="sidebar"></aside>
+    <main class="center"><canvas id="world" class="world"></canvas><div class="controls" id="controls"></div><canvas id="minimap" class="minimap" width="190" height="131"></canvas></main>
+    <aside id="rightbar" class="rightbar"><div id="inspector"></div><div id="history" class="histwrap" style="flex:1;min-height:0;display:flex;flex-direction:column"></div></aside></div>`;
+  buildSidebar(POWERS, { onSelect: setPower, onBrush: setBrush, onNewWorld, onHelp: showHelpModal });
+  buildHud({ onSpeed: setSpeed, onPause: togglePause, onMute: toggleMute, onSave: manualSave, onFit: fitCamera, onBorders: toggleBorders });
+  canvas = $('#world'); mini = $('#minimap');
+  resizeObs = new ResizeObserver(resizeCanvas); resizeObs.observe($('.center')); resizeCanvas();
+  canvas.addEventListener('pointerdown', onDown);
+  canvas.addEventListener('pointermove', onMove);
+  canvas.addEventListener('pointerleave', () => { cursor = null; });
+  canvas.addEventListener('wheel', onWheel, { passive: false });
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+  mini.addEventListener('pointerdown', onMiniDown);
+  mini.addEventListener('pointermove', e => { if (e.buttons & 1) onMiniDown(e); });
+  $('#rightbar').addEventListener('click', e => { const b = e.target.closest('[data-priority]'); if (b) onPriority(b.dataset.priority); });
+  bindGlobalInput();
+  fitCamera(); refreshUi(true);
+  lastTime = performance.now(); lastSave = lastTime; acc = 0;
+  rafId = requestAnimationFrame(frame);
+}
+
+function resizeCanvas() {
+  const box = $('.center'); if (!box || !canvas) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2), w = Math.max(1, box.clientWidth), h = Math.max(1, box.clientHeight);
+  canvas.width = Math.floor(w * dpr); canvas.height = Math.floor(h * dpr); canvas._dpr = dpr;
+  view = { w, h }; clampCamera();
+}
+
+// camera is in world pixels (tile * TILE_SIZE); the old code mixed pixels and tiles
+const minZoom = () => Math.max(.2, Math.min(view.w / WORLD_W, view.h / WORLD_H) * .98);
+function clampCamera() {
+  const vw = view.w / camera.zoom, vh = view.h / camera.zoom;
+  camera.x = WORLD_W <= vw ? (WORLD_W - vw) / 2 : clamp(camera.x, 0, WORLD_W - vw);
+  camera.y = WORLD_H <= vh ? (WORLD_H - vh) / 2 : clamp(camera.y, 0, WORLD_H - vh);
+}
+function fitCamera() {
+  camera.zoom = clamp(Math.min(view.w / (WORLD_W * .62), view.h / (WORLD_H * .62)), minZoom(), 2);
+  camera.x = WORLD_W / 2 - view.w / camera.zoom / 2; camera.y = WORLD_H / 2 - view.h / camera.zoom / 2; clampCamera();
+}
+function toWorld(e) {
+  const r = canvas.getBoundingClientRect();
+  return { x: (e.clientX - r.left) / camera.zoom + camera.x, y: (e.clientY - r.top) / camera.zoom + camera.y };
+}
+
+// ---------- controls ----------
+function setPower(id) { power = id; if (id !== 'inspect') selection = null; updateSidebar(POWERS, power, brush); refreshUi(true); sfx.select(); }
+function setBrush(v) { brush = clamp(v, 1, 14); updateSidebar(POWERS, power, brush); }
+function setSpeed(v) { speed = v; paused = false; refreshHud(); sfx.select(); }
+function toggleBorders() { borders = !borders; refreshHud(); }
+function togglePause() { paused = !paused; refreshHud(); }
+function toggleMute() { muted = !muted; setMuted(muted); refreshHud(); }
+function onPriority(p) {
+  if (selection?.kind !== 'settlement') return;
+  selection.ref.priority = p;
+  logEvent(history, world, `${selection.ref.name} will focus on ${p}.`, 'warn'); refreshUi(true); sfx.select();
+}
+
+function pickAt(e) {
+  const p = toWorld(e), px = p.x / TS, py = p.y / TS;
+  let best = null, bd = 1.6;
+  for (const c of creatures) {
+    const d = Math.hypot(px - (c.x + .5), py - (c.y - .1));
+    if (d < bd + (c.type === 'dragon' ? .8 : 0)) { bd = d; best = c; }
+  }
+  if (best) return { kind: 'creature', ref: best };
+  let near = null; bd = 99;
+  for (const s of civs) {
+    const d = Math.min(Math.hypot(px - s.x - .5, py - s.y - .5), ...s.structures.map(b => Math.hypot(px - b.x - .5, py - b.y - .2) * 1.5));
+    if (d < 3 && d < bd) { bd = d; near = s; }
+  }
+  return near ? { kind: 'settlement', ref: near } : null;
+}
+
+function paintAt(e, first) {
+  const p = toWorld(e), tx = Math.floor(p.x / TS), ty = Math.floor(p.y / TS), before = effects.length;
+  applyPower(world, creatures, effects, power, tx, ty, brush, civs, weather, history, !first);
+  for (let i = before; i < effects.length; i++) effects[i].sounded = true;   // player effects already have their own sound
+  if (first) {
+    if (['lightning', 'meteor', 'earthquake', 'fireball', 'plague'].includes(power)) sfx.disaster();
+    else if (['heal', 'bless', 'curse', 'freeze', 'teleport', 'summon_dragon', 'summon_unicorn'].includes(power)) sfx.magic();
+    else sfx.spawn();
+  }
+}
+
+function onDown(e) {
+  if (e.button === 1 || e.button === 2 || spaceDown) {
+    panning = { x: e.clientX, y: e.clientY, cx: camera.x, cy: camera.y }; canvas.setPointerCapture(e.pointerId); e.preventDefault(); return;
+  }
+  if (e.button !== 0) return;
+  if (power === 'inspect') { selection = pickAt(e); refreshUi(true); sfx.select(); return; }
+  canvas.setPointerCapture(e.pointerId);
+  paintAt(e, true);
+  if (powerDef()?.brush) { painting = true; lastPaint = performance.now(); }
+}
+function onMove(e) {
+  if (panning) {
+    camera.x = panning.cx - (e.clientX - panning.x) / camera.zoom; camera.y = panning.cy - (e.clientY - panning.y) / camera.zoom; clampCamera(); cursor = null; return;
+  }
+  const p = toWorld(e), def = powerDef();
+  cursor = power === 'inspect' ? null : { x: Math.floor(p.x / TS), y: Math.floor(p.y / TS), r: def?.brush ? brush : 0 };
+  if (painting && performance.now() - lastPaint > 60) { lastPaint = performance.now(); paintAt(e, false); }
+}
+function onUp() { if (painting) persist(); painting = false; panning = null; }
+function onWheel(e) {
+  e.preventDefault();
+  const r = canvas.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+  const wx = mx / camera.zoom + camera.x, wy = my / camera.zoom + camera.y;
+  camera.zoom = clamp(camera.zoom * (e.deltaY < 0 ? 1.12 : 1 / 1.12), minZoom(), 3.5);
+  camera.x = wx - mx / camera.zoom; camera.y = wy - my / camera.zoom; clampCamera();
+}
+function onMiniDown(e) {
+  const r = mini.getBoundingClientRect();
+  camera.x = (e.clientX - r.left) / r.width * WORLD_W - view.w / camera.zoom / 2;
+  camera.y = (e.clientY - r.top) / r.height * WORLD_H - view.h / camera.zoom / 2; clampCamera();
+}
+
+function bindGlobalInput() {
+  if (inputBound) return; inputBound = true;                       // listeners used to be re-added on every new world
+  window.addEventListener('pointerup', onUp);
+  window.addEventListener('pointercancel', onUp);
+  window.addEventListener('blur', () => { keys.clear(); spaceDown = false; onUp(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && world) persist(); });
+  window.addEventListener('beforeunload', () => { if (world) persist(); });
+  window.addEventListener('keydown', e => {
+    if (!world || document.querySelector('#helpModal') || /INPUT|TEXTAREA/.test(e.target.tagName) && e.code !== 'Escape') return;
+    if (e.code === 'Space') { e.preventDefault(); spaceDown = true; return; }
+    const k = e.key.toLowerCase();
+    if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd'].includes(k)) { keys.add(k); e.preventDefault(); return; }
+    if (k === 'p') togglePause();
+    else if (k === 'm') toggleMute();
+    else if (k === 'b') toggleBorders();
+    else if (k >= '1' && k <= '4') setSpeed([.5, 1, 3, 8][Number(k) - 1]);
+    else if (k === '[') setBrush(brush - 1);
+    else if (k === ']') setBrush(brush + 1);
+    else if (k === 'escape') setPower('inspect');
+  });
+  window.addEventListener('keyup', e => { if (e.code === 'Space') spaceDown = false; keys.delete(e.key.toLowerCase()); });
+}
+
+// ---------- UI refresh ----------
+const refreshHud = () => updateHud({ world, creatures, speed, paused, civs, weather, muted, borders });
+function refreshUi(force = false) {
+  updateSidebar(POWERS, power, brush);
+  if (selection && (selection.kind === 'creature' ? !creatures.includes(selection.ref) : !civs.includes(selection.ref))) selection = null;
+  const insp = renderInspector({ selection, civs }), hist = renderHistory(history);
+  if (force || insp !== lastInspector) { $('#inspector').innerHTML = insp; lastInspector = insp; }
+  if (force || hist !== lastHistory) {
+    const old = $('#history .history')?.scrollTop || 0;
+    $('#history').innerHTML = hist; lastHistory = hist;
+    const h = $('#history .history'); if (h) h.scrollTop = old;
+  }
+  refreshHud();
+}
+
+const EFFECT_SFX = { battle: sfx.battle, build: sfx.build, lightning: sfx.disaster, meteor: sfx.disaster, earthquake: sfx.disaster, tornado: sfx.disaster };
+function stepSim() {
+  updateWorld(world);
+  updateCreatures(world, creatures, effects, history);
+  updateEffects(world, creatures, effects, civs, weather, history);
+}
+
+function frame(now) {
+  rafId = requestAnimationFrame(frame);
+  const dt = Math.min(now - lastTime, 250); lastTime = now;      // a background tab used to build up a huge backlog and freeze on return
+  if (keys.size) {
+    const sp = 700 * dt / 1000 / camera.zoom;
+    if (keys.has('a') || keys.has('arrowleft')) camera.x -= sp; if (keys.has('d') || keys.has('arrowright')) camera.x += sp;
+    if (keys.has('w') || keys.has('arrowup')) camera.y -= sp; if (keys.has('s') || keys.has('arrowdown')) camera.y += sp;
+    clampCamera();
+  }
+  if (!paused) {
+    acc += dt * speed; let steps = 0;
+    while (acc >= TICK && steps < MAX_STEPS) { stepSim(); acc -= TICK; steps++; }
+    if (steps === MAX_STEPS) acc = 0;
+    for (const e of effects) if (!e.sounded) { e.sounded = true; EFFECT_SFX[e.type]?.(); }
+  }
+  renderWorld(canvas, { world, creatures, effects, civs, weather, camera, time: now, alpha: paused ? 1 : Math.min(1, acc / TICK), cursor, selection, showBorders: borders });
+  renderMinimap(mini, world, civs, camera, view.w, view.h, borders);
+  if (now - lastPanel > 400) { lastPanel = now; refreshUi(); }
+  else if (now - lastHud > 150) { lastHud = now; refreshHud(); }
+  if (now - lastSave > AUTOSAVE_MS) { lastSave = now; persist(); }
+}
+
+function boot() {
+  app.innerHTML = '';
+  showStartModal({ hasSave: hasSave(), onNew: startNewWorld, onContinue: continueWorld, onHelp: showHelpModal });
+}
 boot();
