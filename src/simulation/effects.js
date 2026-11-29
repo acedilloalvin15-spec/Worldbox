@@ -10,8 +10,8 @@ import { POWERS } from '../data/powers.js';
 const SPELLS = new Set(['heal', 'bless', 'curse', 'fireball', 'freeze', 'teleport', 'summon_dragon', 'summon_unicorn']);
 const WEATHER = new Set(['rain', 'storm', 'snow', 'heatwave', 'tornado']);
 const TERRAIN_POWERS = new Set(['land', 'water', 'forest', 'mountain', 'sand', 'berry_bush', 'fish', 'fire']);
-const SPAWNS = ['human', 'elf', 'dwarf', 'orc', 'sheep', 'wolf'];
-const PLURAL = { human: 'humans', elf: 'elves', dwarf: 'dwarves', orc: 'orcs', sheep: 'sheep', wolf: 'wolves' };
+const SPAWNS = ['human', 'elf', 'dwarf', 'orc', 'dragon', 'sheep', 'wolf'];
+const PLURAL = { human: 'humans', elf: 'elves', dwarf: 'dwarves', orc: 'orcs', dragon: 'dragons', sheep: 'sheep', wolf: 'wolves' };
 
 function paintTerrain(w, power, cx, cy, r) {
   for (let y = cy - r; y <= cy + r; y++) for (let x = cx - r; x <= cx + r; x++) {
@@ -54,7 +54,10 @@ export function applyPower(w, cs, effects, power, cx, cy, brush, civs = [], weat
     let made = 0;
     for (let i = 0; i < n; i++) {
       const x = cx + (i ? randomInt(-2, 2) : 0), y = cy + (i ? randomInt(-2, 2) : 0);
-      if (isWalkable(tileAt(w, x, y))) { cs.push(createCreature(power, x, y)); made++; }
+      if (x >= 0 && y >= 0 && x < w.width && y < w.height &&
+          (power === 'dragon' || isWalkable(tileAt(w, x, y)))) {
+        cs.push(createCreature(power, x, y)); made++;
+      }
     }
     if (made) {
       pushEffect(effects, 'spawn', cx, cy, 14);

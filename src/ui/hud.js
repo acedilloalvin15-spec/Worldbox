@@ -11,11 +11,15 @@ let activeCat = 'Tools', lastSelected = null, powerList = [];
 export function buildSidebar(powers, h) {
   powerList = powers;
   const el = document.querySelector('#sidebar'), cats = [...new Set(powers.map(p => p.category))];
-  el.innerHTML = `<div class="power-card" id="powerCard"></div>
-    <div class="cat-tabs" id="catTabs">${cats.map(c => `<button class="cat" data-cat="${c}" title="${c}"><span class="icon">${CAT_ICON[c] || '•'}</span><span class="name">${c}</span></button>`).join('')}</div>
-    <div class="tool-grid" id="toolGrid"></div>
-    <h2>Brush size</h2><div class="brush-row"><input id="brush" type="range" min="1" max="14" aria-label="Brush size"><span class="badge" id="brushLabel"></span></div>
-    <h2>World</h2><div class="row-btns"><button class="btn secondary" id="newWorld">New world</button><button class="btn secondary" id="help">Help</button></div>`;
+  el.innerHTML = `<div class="dock-head">
+      <div class="cat-tabs" id="catTabs">${cats.map(c => `<button class="cat" data-cat="${c}" title="${c}" aria-label="${c}"><span class="icon">${CAT_ICON[c] || '•'}</span><span class="name">${c}</span></button>`).join('')}</div>
+      <div class="dock-tools">
+        <label class="brush-control" for="brush"><span>Brush</span><input id="brush" type="range" min="1" max="14" aria-label="Brush size"><span class="badge" id="brushLabel"></span></label>
+        <div class="row-btns"><button class="dock-action" id="newWorld" title="New world" aria-label="New world">🌍</button><button class="dock-action" id="help" title="Help" aria-label="Help">?</button></div>
+      </div>
+    </div>
+    <div class="power-card" id="powerCard"></div>
+    <div class="tool-grid" id="toolGrid"></div>`;
   lastSelected = null;
   el.onclick = e => {
     const b = e.target.closest('[data-power]');
@@ -31,7 +35,7 @@ export function buildSidebar(powers, h) {
 function renderGrid(selected) {
   const el = document.querySelector('#sidebar'); if (!el) return;
   el.querySelector('#toolGrid').innerHTML = powerList.filter(p => p.category === activeCat).map(p =>
-    `<button class="tool ${p.id === selected ? 'active' : ''}" data-power="${p.id}" title="${p.label}: ${p.description}"><span class="icon">${p.icon}</span><span class="name">${p.label}</span></button>`).join('');
+    `<button class="tool ${p.id === selected ? 'active' : ''}" data-power="${p.id}" title="${p.label}: ${p.description}" aria-label="${p.label}"><span class="icon">${p.icon}</span><span class="name">${p.label}</span></button>`).join('');
   el.querySelectorAll('[data-cat]').forEach(b => b.classList.toggle('active', b.dataset.cat === activeCat));
 }
 

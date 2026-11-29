@@ -15,8 +15,8 @@ export const RACES = ['human', 'elf', 'dwarf', 'orc'];
 
 const STAND_LEGS = ['..pp..pp..', '..bb..bb..'];
 const CLOTH = {
-  human: { c: '#4f7fb0', C: '#3a5f87' }, elf: { c: '#3f9a63', C: '#2c7248' },
-  dwarf: { c: '#8a5a2e', C: '#69421f' }, orc: { c: '#6b4a2e', C: '#4a3320' }
+  human: { c: '#4f7fb0', C: '#3a5f87' }, elf: { c: '#35a88d', C: '#176c68' },
+  dwarf: { c: '#a43e3b', C: '#702b30' }, orc: { c: '#6b4a2e', C: '#4a3320' }
 };
 const humanoidPal = race => ({ ...D.COMMON, G: '#8a6d1c', ...CLOTH[race], ...D.HUMANOID[race].pal });
 
@@ -34,9 +34,9 @@ function animalSheet(A, w, bodyH, legsH) {
 function dragonSheet() {
   const A = D.DRAGON, frames = [
     [[A.wingUp, A.pal, 3, 0], [A.body, A.pal, 0, 0]],
-    [[A.wingUp, A.pal, 3, 2], [A.body, A.pal, 0, 0]],
-    [[A.wingUp, A.pal, 3, 4], [A.body, A.pal, 0, 0]],
-    [[A.wingUp, A.pal, 3, 2], [A.body, A.pal, 0, 0]]
+    [[A.wingDown, A.pal, 3, 2], [A.body, A.pal, 0, 0]],
+    [[A.wingUp, A.pal, 3, 1], [A.body, A.pal, 0, 0]],
+    [[A.wingDown, A.pal, 3, 2], [A.body, A.pal, 0, 0]]
   ];
   return buildSheet(30, 16, frames, '#2a0a08');
 }
@@ -88,9 +88,9 @@ export const buildFish = () => one(FISH, null);
 
 // Ground tiles: flat colour plus hand-scattered pixels, like classic top-down tilesets.
 const TILE = {
-  0: ['#0d3253', '#0a2a46', '#134269'], 1: ['#1f78a0', '#1a6a8f', '#3a95bb'], 2: ['#e0c88f', '#cfb57b', '#efdba5'],
-  3: ['#4f9144', '#468439', '#5ea250'], 4: ['#3a7a38', '#2f6a30', '#478a42'], 5: ['#66676c', '#5a5b60', '#74757b'],
-  6: ['#3b2b24', '#2c1f1a', '#4c372d'], 9: ['#bfe8f5', '#9fd3e6', '#d9f4fc']
+  0: ['#286b7b', '#225d6d', '#3c8490'], 1: ['#55ae9f', '#3e978d', '#75c6ab'], 2: ['#dfc36c', '#c5a94e', '#f0d98f'],
+  3: ['#c79a32', '#aa8128', '#e0b644'], 4: ['#5d7130', '#485b27', '#788a3d'], 5: ['#77736b', '#5b584f', '#9a9587'],
+  6: ['#51402b', '#382c21', '#6d5436'], 9: ['#bfe8f5', '#9fd3e6', '#d9f4fc']
 };
 export function buildTile(type, variant) {
   const t = type === 8 ? 1 : type === 7 ? 3 : type, [base, dark, light] = TILE[t] || TILE[3];
@@ -98,9 +98,9 @@ export function buildTile(type, variant) {
   for (let i = 0; i < 256; i++) { r.d[i * 4] = br; r.d[i * 4 + 1] = bg; r.d[i * 4 + 2] = bb; r.d[i * 4 + 3] = 255; }
   const dots = (col, n) => { const [cr, cg, cb] = hexRgb(col); for (let k = 0; k < n; k++) { const i = ((g() * 16 | 0) * 16 + (g() * 16 | 0)) * 4; r.d[i] = cr; r.d[i + 1] = cg; r.d[i + 2] = cb; } };
   dots(dark, 14); dots(light, 10);
-  if (t === 3) for (let k = 0; k < 3; k++) { const x = 1 + (g() * 12 | 0), y = g() * 13 | 0; blit(r, ['v.v', '.v.'].map(s => s.replace(/v/g, 'v')), { v: '#74c262' }, x, y); }
+  if (t === 3) for (let k = 0; k < 4; k++) { const x = 1 + (g() * 12 | 0), y = g() * 12 | 0; blit(r, ['.y.', 'yy.'], { y: '#f0cf58' }, x, y); }
   if (t === 6 && g() < .6) blit(r, ['e'], { e: '#d9541e' }, g() * 15 | 0, g() * 15 | 0);
   if (t === 9) blit(r, ['ccccc', '....c', '....cccc'], { c: '#eefcff' }, 2 + (g() * 6 | 0), 2 + (g() * 6 | 0));
-  if (t === 4) blit(r, ['..ddddd..', '.ddddddd.', '..ddddd..'], { d: '#2f6a30' }, 4, 9);   // shaded ground under trees
+  if (t === 4) blit(r, ['..ddddd..', '.ddddddd.', '..ddddd..'], { d: '#485b27' }, 4, 9);   // shaded ground under trees
   return r;
 }

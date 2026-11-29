@@ -70,3 +70,67 @@ canvas.world{position:absolute;inset:0;width:100%;height:100%;display:block;curs
 @media (max-width:1000px){.layout{grid-template-columns:200px 1fr}.rightbar{display:none}.controls{max-width:calc(100% - 20px);bottom:150px}}
 @media (max-width:640px){.layout{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) 34vh}.sidebar{order:2;border-right:0;border-top:1px solid var(--border)}.minimap{width:130px;height:90px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* Map-first pixel HUD */
+:root{--bg:#20251d;--panel:#363a2d;--panel2:#444838;--border:#716c4d;--accent:#efaa36;--danger:#e45d43;--gold:#ffda69;--green:#a6c76a;--text:#f2e7c6;--muted:#c0b994;--dock-height:clamp(155px,22vh,230px)}
+body{background:#242b28}
+#app{position:relative;display:block;height:100dvh;min-height:420px}
+.topbar{position:absolute;z-index:12;top:8px;left:10px;right:10px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:5px 8px;background:rgba(35,40,31,.88);border:2px solid #625e45;border-radius:4px;box-shadow:0 3px 0 rgba(0,0,0,.4)}
+.brand{gap:7px}.logo{width:17px;height:17px;background:radial-gradient(circle at 35% 35%,#d1cf72,#798044 58%,#333d2b);box-shadow:0 0 0 2px #625e45}
+.topbar h1{font-size:16px;background:linear-gradient(90deg,#f4c34d,#e77f3a);-webkit-background-clip:text;background-clip:text}
+.badges{min-width:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:4px}
+.badges::-webkit-scrollbar{display:none}
+.badge{flex:0 0 auto;padding:3px 6px;background:#414536;border:1px solid #777052;border-radius:2px;color:#f1dfaa;font-size:10px}
+.journal-toggle,.dock-action{display:grid;place-items:center;min-width:34px;height:34px;padding:3px;background:#484a38;border:2px solid #827a56;border-radius:3px;color:#ffe1a0;font-size:20px;cursor:pointer;box-shadow:inset 0 -3px rgba(0,0,0,.22)}
+.journal-toggle:hover,.dock-action:hover{filter:brightness(1.2)}
+.layout{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) var(--dock-height);width:100%;height:100%;min-height:0;flex:none}
+.center{grid-row:1;min-width:0;min-height:0;background:#286b7b}
+.sidebar{grid-row:2;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:7px;min-width:0;min-height:0;padding:7px 10px 9px;overflow:hidden;background:#34392c;border:0;border-top:3px solid #777052;box-shadow:0 -4px 10px rgba(0,0,0,.32)}
+.dock-head{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;min-height:42px}
+.cat-tabs{display:flex;flex:1;min-width:0;gap:5px;margin:0;overflow-x:auto;scrollbar-width:thin}
+.cat{display:grid;flex:0 0 46px;place-items:center;gap:0;height:40px;padding:2px;background:#484a38;border:2px solid #777052;border-radius:3px;color:#eddfbb}
+.cat .icon{font-size:21px;line-height:1}.cat .name{display:none}
+.cat:hover{border-color:#d6bd79;color:#fff4d2}
+.cat.active{background:#c84936;border-color:#ff8f54;color:#fff1d2;box-shadow:inset 0 -3px rgba(0,0,0,.22)}
+.dock-tools{display:flex;align-items:center;gap:9px;min-width:0}
+.brush-control{display:flex;align-items:center;gap:6px;color:#ded3ac;font-size:11px;white-space:nowrap}
+.brush-control input{width:92px;accent-color:#eaaa39}
+.brush-control .badge{min-width:24px;text-align:center}
+.row-btns{display:flex;gap:5px}
+.dock-action{min-width:31px;width:31px;height:31px;font-size:17px}
+.tool-grid{display:grid;width:100%;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));grid-auto-rows:74px;align-content:start;gap:6px;min-width:0;min-height:0;overflow-x:auto;overflow-y:hidden;padding:2px 3px 4px;scrollbar-color:#897a50 #34392c}
+.tool{display:flex;flex-direction:column;justify-content:center;gap:3px;min-width:0;min-height:66px;padding:4px 2px;background:#414536;border:2px solid #777052;border-radius:3px;color:#eee3c5;box-shadow:inset 0 -3px rgba(0,0,0,.25);font-size:9px}
+.tool:hover{background:#50533e;border-color:#c3a65b}
+.tool.active{background:#5b4431;border:3px solid #ed5c41;color:#fff1d2;box-shadow:0 0 0 1px #ffbd54,inset 0 -3px rgba(0,0,0,.22)}
+.tool .icon{font-size:27px;line-height:1.05}.tool .name{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.power-card{display:none}
+.controls{z-index:5;top:54px;right:auto;bottom:auto;left:10px;max-width:calc(100% - 20px);padding:4px;background:rgba(41,45,34,.86);border:1px solid #716c4d;border-radius:4px}
+.control{padding:5px 8px;background:#454838;border-color:#777052;border-radius:2px;color:#f0e2bc;font-size:10px}
+.control:hover{border-color:#d5b45f}.control.active{border-color:#f0a534;color:#ffcf62}
+.minimap{z-index:4;top:54px;right:10px;bottom:auto;width:150px;height:104px;border:2px solid #716c4d;border-radius:3px;box-shadow:0 3px 8px rgba(0,0,0,.45)}
+.rightbar{display:none;position:absolute;z-index:10;top:54px;right:10px;width:min(300px,calc(100vw - 20px));max-height:calc(100% - var(--dock-height) - 66px);padding:8px;overflow:auto;background:rgba(39,44,34,.96);border:2px solid #8a7950;border-radius:3px;box-shadow:0 4px 14px rgba(0,0,0,.5)}
+.rightbar.open{display:flex}
+.panel{background:#414536;border-color:#716c4d;border-radius:3px}
+.panel h3{color:#ffd05c}.panel p{color:#d2c8a7}
+.history div{border-bottom-color:#69654b}
+.btn,.btn.secondary{border-radius:3px}
+.modal{background:rgba(20,25,19,.9)}
+.modal-card{background:#363a2d;border:2px solid #8a7950;border-radius:4px;box-shadow:0 8px 0 rgba(0,0,0,.35)}
+.modal-card h1{background:linear-gradient(90deg,#f4c34d,#e77f3a);-webkit-background-clip:text;background-clip:text}
+@media(max-width:760px){
+  :root{--dock-height:clamp(158px,30vh,220px)}
+  .topbar{top:5px;left:5px;right:5px;gap:5px;padding:4px}
+  .topbar h1{font-size:14px}.logo{display:none}
+  .badges{justify-content:flex-start}.badges .badge:nth-child(n+7){display:none}
+  .journal-toggle{min-width:30px;width:30px;height:30px;font-size:16px}
+  .dock-head{gap:5px;align-items:stretch;flex-direction:column}
+  .cat-tabs{flex:1;width:100%}
+  .cat{flex-basis:40px;height:34px}.cat .icon{font-size:18px}
+  .dock-tools{justify-content:space-between}
+  .brush-control input{width:min(28vw,100px)}
+  .tool-grid{grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:62px}
+  .tool{min-height:58px}.tool .icon{font-size:23px}
+  .controls{top:48px;left:5px;gap:3px}.control{padding:4px 5px;font-size:9px}
+  .minimap{top:92px;right:5px;width:112px;height:78px}
+  .rightbar{top:48px;right:5px}
+}

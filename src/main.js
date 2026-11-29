@@ -65,12 +65,14 @@ function onNewWorld() {
 // ---------- DOM + loop ----------
 function beginSession() {
   cancelAnimationFrame(rafId); resizeObs?.disconnect(); resetHudCache(); lastInspector = lastHistory = '';
-  app.innerHTML = `<div class="topbar"><div class="brand"><span class="logo"></span><h1>Godbox</h1></div><div id="badges" class="badges"></div></div>
-    <div class="layout"><aside id="sidebar" class="sidebar"></aside>
-    <main class="center"><canvas id="world" class="world"></canvas><div class="controls" id="controls"></div><canvas id="minimap" class="minimap" width="190" height="131"></canvas></main>
-    <aside id="rightbar" class="rightbar"><div id="inspector"></div><div id="history" class="histwrap" style="flex:1;min-height:0;display:flex;flex-direction:column"></div></aside></div>`;
+  app.innerHTML = `<div class="topbar"><div class="brand"><span class="logo"></span><h1>Godbox</h1></div><div id="badges" class="badges"></div>
+    <button class="journal-toggle" id="journalToggle" title="World history and selected details" aria-label="Toggle world journal">📜</button></div>
+    <div class="layout"><main class="center"><canvas id="world" class="world"></canvas><div class="controls" id="controls"></div><canvas id="minimap" class="minimap" width="190" height="131"></canvas>
+      <aside id="rightbar" class="rightbar"><div id="inspector"></div><div id="history" class="histwrap" style="flex:1;min-height:0;display:flex;flex-direction:column"></div></aside>
+    </main><aside id="sidebar" class="sidebar"></aside></div>`;
   buildSidebar(POWERS, { onSelect: setPower, onBrush: setBrush, onNewWorld, onHelp: showHelpModal });
   buildHud({ onSpeed: setSpeed, onPause: togglePause, onMute: toggleMute, onSave: manualSave, onFit: fitCamera, onBorders: toggleBorders });
+  $('#journalToggle').onclick = () => $('#rightbar').classList.toggle('open');
   canvas = $('#world'); mini = $('#minimap');
   resizeObs = new ResizeObserver(resizeCanvas); resizeObs.observe($('.center')); resizeCanvas();
   canvas.addEventListener('pointerdown', onDown);

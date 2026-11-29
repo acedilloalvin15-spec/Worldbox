@@ -5,6 +5,7 @@ export const POWERS = [
   P('elf', '🧝', 'Elf', 'Spawn forest elves.', 'Life'),
   P('dwarf', '🧔', 'Dwarf', 'Spawn mountain dwarves.', 'Life'),
   P('orc', '👹', 'Orc', 'Spawn warlike orcs.', 'Life'),
+  P('dragon', '🐉', 'Create Dragon', 'Create a dragon directly on the map.', 'Life'),
   P('sheep', '🐑', 'Sheep', 'Spawn herbivores.', 'Life'),
   P('wolf', '🐺', 'Wolf', 'Spawn predators.', 'Life'),
   P('berry_bush', '🫐', 'Berry Bush', 'Create food.', 'Food', true),

@@ -6,8 +6,8 @@ const T = TERRAIN;
 
 // Used by the minimap (the main view uses the tile atlas in ui/tiles.js).
 const COLORS = {
-  0: '#0d3253', 1: '#1f78a0', 2: '#e0c88f', 3: '#4f9144', 4: '#2f6f35',
-  5: '#85868c', 6: '#3b2b24', 7: '#8a5bb8', 8: '#59d0ff', 9: '#cfeefa'
+  0: '#286b7b', 1: '#55ae9f', 2: '#dfc36c', 3: '#c79a32', 4: '#5d7130',
+  5: '#77736b', 6: '#51402b', 7: '#c79a32', 8: '#55ae9f', 9: '#cfeefa'
 };
 export const colorFor = t => COLORS[t] ?? COLORS[3];
 
@@ -32,6 +32,9 @@ function fbm(x, y, s, octaves = 4) {
 export function createWorld() {
   const W = WORLD_WIDTH, H = WORLD_HEIGHT, tiles = new Array(W * H).fill(T.DEEP_WATER);
   const seed = randomInt(1, 99999), cx = W / 2, cy = H / 2;
+  const ponds = Array.from({ length: 4 }, () => ({
+    x: cx + randomInt(-26, 26), y: cy + randomInt(-18, 18), r: randomInt(4, 8)
+  }));
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const d = Math.hypot((x - cx) / (W * .47), (y - cy) / (H * .47));
     const e = fbm(x * .05, y * .05, seed) * .5 + (1 - Math.pow(d, 1.7)) * .8 - .2;
@@ -46,6 +49,18 @@ export function createWorld() {
       if ((e > .55 && ridge > .61) || e > .86) t = T.MOUNTAIN;
     }
     tiles[y * W + x] = t;
+  }
+  for (const pond of ponds) {
+    const r2 = pond.r * pond.r, shore2 = (pond.r + 1.25) ** 2;
+    for (let y = Math.max(0, pond.y - pond.r - 1); y <= Math.min(H - 1, pond.y + pond.r + 1); y++) {
+      for (let x = Math.max(0, pond.x - pond.r - 1); x <= Math.min(W - 1, pond.x + pond.r + 1); x++) {
+        const i = y * W + x;
+        if (tiles[i] !== T.GRASS && tiles[i] !== T.FOREST) continue;
+        const d2 = (x - pond.x) ** 2 + (y - pond.y) ** 2;
+        if (d2 <= r2) tiles[i] = T.WATER;
+        else if (d2 < shore2) tiles[i] = T.SAND;
+      }
+    }
   }
   // berries grow in clumps, fish in the shallows
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {

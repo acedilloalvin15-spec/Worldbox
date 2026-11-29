@@ -15,28 +15,28 @@ export const HUMANOID = {
     '..cccccc..',
     '.sccttccs.',
     '.sccccccs.'] },
-  elf: { pal: { h: '#f0e08a', H: '#c9b45a', s: '#f6dcb8', S: '#d9b88c', p: '#5e7a45', b: '#6b4a2a', t: '#cfe8a0' }, top: [
+  elf: { pal: { h: '#e5c95f', H: '#b28b3c', s: '#f5d6ad', S: '#d29d76', p: '#46513c', b: '#302c2a', t: '#efc34d', T: '#9e712e', l: '#d9b34d' }, top: [
+    '...hhhh...',
     '..hhhhhh..',
-    '.hhhhhhhh.',
-    'shhsssshhs',
-    '.hsessesh.',
-    'hssssssssh',
-    'hhssmmsshh',
-    'h..cccc..h',
-    'h.cccccc.h',
-    '.sccttccs.',
-    '.sccccccs.'] },
-  dwarf: { pal: { h: '#c0661f', H: '#8e4512', s: '#e0ad86', S: '#bf8760', p: '#4a3b32', b: '#2d2420', t: '#c9a85a' }, top: [
-    'w.iiiiii.w',
-    '.iiiiiiii.',
-    '.IIIIIIII.',
-    '.ssessess.',
     '.hhsssshh.',
-    '.hhhhhhhh.',
-    '..hhhhhh..',
-    '..hcccch..',
-    '.sccttccs.',
-    '.sccccccs.'] },
+    'l.hseesh.l',
+    'h.ssssssh.h',
+    '.hssmmssh.',
+    'h..ccctc..h',
+    '.h.ccctcc.h',
+    '.sccctccs.',
+    '..sccccs..'] },
+  dwarf: { pal: { h: '#e0782d', H: '#a43e20', s: '#e2ad87', S: '#bd805e', p: '#493b34', b: '#2d2420', t: '#d5a846', T: '#9e712e' }, top: [
+    '..iiiiii..',
+    '.iIIIIIIi.',
+    '.iIIwwIIi.',
+    '.isessesi.',
+    '.shsssshs.',
+    '..hHHHHh..',
+    '.hhHHHHhh.',
+    '..ccttcc..',
+    '.cccccccc.',
+    '.sccTTccs.'] },
   orc: { pal: { H: '#2a2a2a', s: '#6fa85a', S: '#4d8040', p: '#5a4a3a', b: '#2d2420', t: '#b0a070' }, top: [
     '....HH....',
     '.ssssssss.',
@@ -111,7 +111,7 @@ export const UNICORN = {
 
 // Dragon: wings are separate layers so they can flap; the body is drawn over them.
 export const DRAGON = {
-  pal: { r: '#c0392b', R: '#8e2b20', D: '#6a1c15', b: '#e3a15a', y: '#ffe066', n: '#1a0d0d', w: '#efe3c7', m: '#a62d25', M: '#7d241d' },
+  pal: { r: '#b82c26', R: '#861f20', D: '#54171b', b: '#8d4a36', y: '#ffd35c', n: '#1a0d0d', w: '#efe3c7', m: '#d63a28', M: '#92221f' },
   wingUp: [
     '..........m...........',
     '.........mmM..........',
