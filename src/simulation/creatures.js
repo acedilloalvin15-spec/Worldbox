@@ -1,20 +1,15 @@
 import { TERRAIN as T, tileAt, setTile, isWalkable, isLand, randomLandTile, findSpot } from './world.js';
 import { randomInt, chance, pickRandom } from '../utils/random.js';
 import { pushEffect } from './events.js';
+import { SPECIES, STATS } from '../data/creatures/species.js';
+import { isPredatorOf } from '../data/creatures/relationships.js';
+import { chooseAction } from './creatures/decision.js';
+import { createNeeds, updateNeeds, updateSafetyNeed } from './creatures/needs.js';
 
 export const RACES = ['human', 'elf', 'dwarf', 'orc'];
+export { STATS };
 // speed is in tiles per tick. Positions are floats now: the old code rounded every
 // step, so anything slower than 0.5 tiles/tick could never actually move toward a target.
-export const STATS = {
-  human:   { speed: .16, maxAge: 2600, hungerRate: .045, reproduction: 420, cap: 60,  hp: 60,  attack: 8,  defense: 4 },
-  elf:     { speed: .18, maxAge: 4200, hungerRate: .035, reproduction: 700, cap: 45,  hp: 60,  attack: 8,  defense: 4 },
-  dwarf:   { speed: .13, maxAge: 3400, hungerRate: .040, reproduction: 550, cap: 45,  hp: 60,  attack: 8,  defense: 4 },
-  orc:     { speed: .15, maxAge: 2200, hungerRate: .050, reproduction: 380, cap: 45,  hp: 75,  attack: 10, defense: 4 },
-  sheep:   { speed: .10, maxAge: 1600, hungerRate: .060, reproduction: 300, cap: 100, hp: 40,  attack: 1,  defense: 1 },
-  wolf:    { speed: .26, maxAge: 2000, hungerRate: .050, reproduction: 600, cap: 36,  hp: 80,  attack: 9,  defense: 3 },
-  dragon:  { speed: .34, maxAge: 6000, hungerRate: .020, reproduction: 99999, cap: 3, hp: 250, attack: 40, defense: 20 },
-  unicorn: { speed: .22, maxAge: 5000, hungerRate: .020, reproduction: 99999, cap: 3, hp: 120, attack: 10, defense: 12 }
-};
 const FLYERS = new Set(['dragon']);
 
 const NAMES = {
@@ -37,7 +32,7 @@ export function createCreature(type, x, y, age = 0) {
   const s = STATS[type], race = RACES.includes(type) ? type : null;
   const c = {
     id: nextId++, type, race, x, y, px: x, py: y,
-    hp: s.hp, maxHp: s.hp, age, hunger: 0,
+    hp: s.hp, maxHp: s.hp, age, hunger: 0, needs: createNeeds(), intent: 'wander',
     plague: false, blessed: false, curse: false, frozen: 0,
     attack: s.attack, defense: s.defense, weapons: 0, armor: 0,
     anim: Math.random() * 10, facing: 1, moving: false,
@@ -155,30 +150,45 @@ function chase(c, prey, w, effects, mult = 1.15) {
   else stepTo(c, prey.x, prey.y, w, mult);
 }
 
-const isFoodTile = (c, t) => t === T.BERRY || (c.race && (t === T.FISH || t === T.FOREST));
+const hasDiet = (c, food) => SPECIES[c.type].diet.includes(food);
+const isFoodTile = (c, t) =>
+  (t === T.BERRY && hasDiet(c, 'berries')) ||
+  (t === T.FISH && hasDiet(c, 'fish')) ||
+  (t === T.FOREST && hasDiet(c, 'forest')) ||
+  ((t === T.GRASS || t === T.BURNT) && hasDiet(c, 'grass'));
+
 function findFood(c, w) {
   const cx = Math.round(c.x), cy = Math.round(c.y);
   let best = null, bd = 1e9;
   for (let y = cy - 8; y <= cy + 8; y++) for (let x = cx - 8; x <= cx + 8; x++) {
     const t = tileAt(w, x, y);
     if (!isFoodTile(c, t)) continue;
-    const d = Math.hypot(x - c.x, y - c.y) + (t === T.FOREST ? 6 : 0); // prefer berries/fish over foraging
-    if (d < bd) { bd = d; best = { x, y }; }
+    if (t === T.FISH) {
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const sx = x + dx, sy = y + dy;
+        if (!isWalkable(tileAt(w, sx, sy))) continue;
+        const d = Math.hypot(sx - c.x, sy - c.y);
+        if (d < bd) { bd = d; best = { x: sx, y: sy, sourceX: x, sourceY: y }; }
+      }
+    } else {
+      const d = Math.hypot(x - c.x, y - c.y) + (t === T.FOREST ? 6 : 0);
+      if (d < bd) { bd = d; best = { x, y }; }
+    }
   }
   return best;
 }
 
 function eat(c, w) {
-  const x = Math.round(c.x), y = Math.round(c.y), t = tileAt(w, x, y), pred = c.type === 'wolf' || c.type === 'dragon';
-  if (t === T.BERRY && !pred && c.hunger > 10) {
+  const x = Math.round(c.x), y = Math.round(c.y), t = tileAt(w, x, y);
+  if (t === T.BERRY && hasDiet(c, 'berries') && c.hunger > 10) {
     c.hunger = Math.max(0, c.hunger - 20);
     if (chance(.2)) setTile(w, x, y, T.GRASS);
-  } else if ((c.type === 'sheep' || c.type === 'unicorn') && t === T.GRASS && c.hunger > 20) {
-    c.hunger = Math.max(0, c.hunger - .25);                       // grazing
-  } else if (t === T.FOREST && c.race && c.hunger > 40 && chance(.05)) {
-    c.hunger = Math.max(0, c.hunger - 4);                         // foraging
+  } else if ((t === T.GRASS || t === T.BURNT) && hasDiet(c, 'grass') && c.hunger > 20) {
+    c.hunger = Math.max(0, c.hunger - .25);
+  } else if (t === T.FOREST && hasDiet(c, 'forest') && c.hunger > 40 && chance(.05)) {
+    c.hunger = Math.max(0, c.hunger - 4);
   }
-  if (c.race && c.hunger > 30) {                                   // fishing: fish sit on water, so eat from the shore
+  if (hasDiet(c, 'fish') && c.hunger > 30) {
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
       if (tileAt(w, x + dx, y + dy) === T.FISH) {
         c.hunger = Math.max(0, c.hunger - 22);
@@ -189,58 +199,53 @@ function eat(c, w) {
   }
 }
 
-function brain(c, w, grid, effects) {
-  const pred = c.type === 'wolf' || c.type === 'dragon';
-  const isPred = o => o.type === 'wolf' || o.type === 'dragon';
+function validFoodTarget(c, w, food) {
+  if (isFoodTile(c, tileAt(w, food.x, food.y))) return true;
+  return food.sourceX != null && tileAt(w, food.sourceX, food.sourceY) === T.FISH &&
+    Math.hypot(food.sourceX - food.x, food.sourceY - food.y) <= 1.5;
+}
 
-  if (pred) {
-    const dragon = c.type === 'dragon';
-    if (c.hunger > (dragon ? 15 : 30)) {
-      const prey = nearest(grid, c, dragon ? 16 : 10, o => !isPred(o) && (dragon || o.type !== 'unicorn'));
-      if (prey) { chase(c, prey, w, effects, 1.2); return; }
-    }
-    wander(c, w); return;
-  }
-
-  if (c.type === 'sheep') {
-    const threat = nearest(grid, c, 6, isPred);
-    if (threat) { stepTo(c, c.x + (c.x - threat.x) * 3, c.y + (c.y - threat.y) * 3, w, 1.5); c.tx = null; return; }
-    wander(c, w); return;
-  }
-
-  if (c.type === 'unicorn') { wander(c, w); return; }
-
-  // intelligent races
-  const dragon = nearest(grid, c, 9, o => o.type === 'dragon');
-  if (dragon) { stepTo(c, c.x + (c.x - dragon.x) * 3, c.y + (c.y - dragon.y) * 3, w, 1.4); c.tx = null; return; }
-  const wolf = nearest(grid, c, c.weapons > 0 ? 6 : 2.5, o => o.type === 'wolf');
-  if (wolf) {
-    if (c.hp > c.maxHp * .35) chase(c, wolf, w, effects, 1.1);
-    else stepTo(c, c.x + (c.x - wolf.x) * 3, c.y + (c.y - wolf.y) * 3, w, 1.3);
-    return;
-  }
-  if (c.hunger > 60) {
-    const prey = nearest(grid, c, 10, o => o.type === 'sheep');
-    if (prey) { chase(c, prey, w, effects, 1.1); return; }
-  }
-  if (c.hunger > 45) {
-    if (c.food && !isFoodTile(c, tileAt(w, c.food.x, c.food.y))) c.food = null;
+function perceive(c, w, grid, species) {
+  const threat = species.behavior.threatRange
+    ? nearest(grid, c, species.behavior.threatRange, o => isPredatorOf(o.type, c.type))
+    : null;
+  const prey = species.behavior.huntRange
+    ? nearest(grid, c, species.behavior.huntRange, o => isPredatorOf(c.type, o.type))
+    : null;
+  if (c.hunger >= species.behavior.foodThreshold) {
+    if (c.food && !validFoodTarget(c, w, c.food)) c.food = null;
     if (!c.food && --c.foodCd <= 0) { c.food = findFood(c, w); c.foodCd = 10; }
-    if (c.food) {
-      const r = stepTo(c, c.food.x, c.food.y, w, 1.15);
-      if (r === BLOCKED && ++c.stuck > 6) { c.food = null; c.foodCd = 40; c.stuck = 0; }
-      if (r !== ARRIVED || c.hunger > 45) return;
-    }
+  } else {
+    c.food = null;
   }
-  wander(c, w);
+  return { threat, prey, food: c.food };
+}
+
+function executeAction(c, action, w, effects) {
+  c.intent = action.type;
+  if (action.type === 'flee') {
+    stepTo(c, c.x + (c.x - action.target.x) * 3, c.y + (c.y - action.target.y) * 3, w, 1.4);
+    c.tx = null;
+  } else if (action.type === 'hunt') {
+    chase(c, action.target, w, effects, 1.2);
+  } else if (action.type === 'forage') {
+    const result = stepTo(c, action.target.x, action.target.y, w, 1.15);
+    if (result === BLOCKED && ++c.stuck > 6) { c.food = null; c.foodCd = 40; c.stuck = 0; }
+    if (result === ARRIVED) eat(c, w);
+  } else if (action.type === 'rest') {
+    c.tx = null;
+  } else {
+    wander(c, w);
+  }
 }
 
 export function updateCreatures(w, cs, effects = [], h = []) {
   const grid = buildGrid(cs), counts = countTypes(cs), out = [], born = [];
   for (const c of cs) {
-    const s = STATS[c.type];
+    const species = SPECIES[c.type], s = species.stats, wasMoving = c.moving;
     c.px = c.x; c.py = c.y; c.moving = false;
-    c.age++; c.hunger += s.hungerRate * (hasTrait(c, 'glutton') ? 1.3 : 1);
+    c.age++;
+    updateNeeds(c, species, wasMoving);
     if (c.cd > 0) c.cd--;
     if (c.age > s.maxAge * (c.blessed ? 1.4 : 1) * (hasTrait(c, 'wise') ? 1.3 : 1) || c.hunger >= 100 || c.hp <= 0) {
       pushEffect(effects, 'death', c.x, c.y, 12);
@@ -272,7 +277,9 @@ export function updateCreatures(w, cs, effects = [], h = []) {
       if (chance(.4)) { const o = nearest(grid, c, 4, o => o.race && o.hp < o.maxHp); if (o) o.hp = Math.min(o.maxHp, o.hp + 8); }
     }
 
-    brain(c, w, grid, effects);
+    const signals = perceive(c, w, grid, species);
+    updateSafetyNeed(c, signals.threat);
+    executeAction(c, chooseAction(c, species, signals), w, effects);
     c.x = Math.max(0, Math.min(w.width - 1, c.x)); c.y = Math.max(0, Math.min(w.height - 1, c.y));
 
     if (c.cool > 0) c.cool--;

@@ -62,3 +62,8 @@ a day/night cycle and a full set of god powers. All art is generated at runtime;
 ### Gameplay
 - Creatures seek food, flee predators, fight back, need a mate to breed, and have population caps.
 - Food regrows with density limits; settlements build more structures over time and can lose them to fire or disasters.
+
+### Creature AI foundation
+- Species stats, diets, and behavior thresholds are configured in `src/data/creatures/species.js`.
+- Directional species relationships are configured in `src/data/creatures/relationships.js`; unspecified pairs are neutral.
+- `src/simulation/creatures/` separates needs from action scoring. Hunting requires both a configured predator relationship and sufficient hunger; nearby predators raise the safety priority.
