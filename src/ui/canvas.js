@@ -69,7 +69,7 @@ export function renderWorld(canvas, s) {
   }
   const last = Math.min(world.height - 1, y1 + 2);
   for (let y = Math.max(0, y0 - 2); y <= last; y++) {
-    drawObjectsRow(ctx, world, y, x0, x1, time);
+    drawObjectsRow(ctx, world, y, x0, x1, time, z);
     const items = rows.get(y); if (!items) continue;
     items.sort((a, b) => a.sort - b.sort);
     for (const it of items) {

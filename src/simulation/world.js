@@ -53,11 +53,22 @@ export function createWorld() {
     if (tiles[i] === T.GRASS && fbm(x * .2, y * .2, seed + 1300) > .62 && chance(.5)) tiles[i] = T.BERRY;
     else if (tiles[i] === T.WATER && chance(.05)) tiles[i] = T.FISH;
   }
-  return { width: W, height: H, tiles, fire: new Set(), tick: 0 };
+  return { width: W, height: H, tiles, fire: new Set(), terrainDirty: [], tick: 0 };
 }
 
 export const tileAt = (w, x, y) => x < 0 || y < 0 || x >= w.width || y >= w.height ? T.DEEP_WATER : w.tiles[y * w.width + x];
-export const setTile = (w, x, y, t) => { if (x >= 0 && y >= 0 && x < w.width && y < w.height) w.tiles[y * w.width + x] = t; };
+export function setTile(w, x, y, t) {
+  if (x < 0 || y < 0 || x >= w.width || y >= w.height) return;
+  const i = y * w.width + x;
+  if (w.tiles[i] === t) return;
+  w.tiles[i] = t;
+  if (!Array.isArray(w.terrainDirty)) w.terrainDirty = [];
+  w.terrainDirty.push(i);
+  if (x > 0) w.terrainDirty.push(i - 1);
+  if (x < w.width - 1) w.terrainDirty.push(i + 1);
+  if (y > 0) w.terrainDirty.push(i - w.width);
+  if (y < w.height - 1) w.terrainDirty.push(i + w.width);
+}
 export const isWater = t => t === T.DEEP_WATER || t === T.WATER || t === T.FISH;
 export const isLand = t => !isWater(t) && t !== T.ICE;
 export const isWalkable = t => t === T.GRASS || t === T.FOREST || t === T.SAND || t === T.BURNT || t === T.BERRY || t === T.ICE;
