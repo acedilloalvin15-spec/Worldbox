@@ -1,4 +1,4 @@
-import { TERRAIN as T, tileAt, setTile, isWalkable, isLand, randomLandTile, findSpot } from './world.js';
+import { TERRAIN as T, tileAt, setTile, isWalkable, isWater, isLand, randomLandTile, findSpot } from './world.js';
 import { randomInt, chance, pickRandom } from '../utils/random.js';
 import { pushEffect } from './events.js';
 import { SPECIES, STATS } from '../data/creatures/species.js';
@@ -10,8 +10,6 @@ export const RACES = ['human', 'elf', 'dwarf', 'orc'];
 export { STATS };
 // speed is in tiles per tick. Positions are floats now: the old code rounded every
 // step, so anything slower than 0.5 tiles/tick could never actually move toward a target.
-const FLYERS = new Set(['dragon']);
-
 const NAMES = {
   human: ['Alda', 'Bram', 'Cora', 'Dunstan', 'Edda', 'Garrick', 'Hale', 'Isolde', 'Jory', 'Maren', 'Osric', 'Tamsin'],
   elf: ['Aelwen', 'Caladrel', 'Elowen', 'Faelar', 'Ilyria', 'Laurel', 'Mirael', 'Nimriel', 'Silvan', 'Thalia', 'Vaelin'],
@@ -23,7 +21,24 @@ export const TRAITS = {
   brave: 'Brave', tough: 'Tough', frail: 'Frail', swift: 'Swift', glutton: 'Glutton', wise: 'Long-lived'
 };
 export const hasTrait = (c, t) => !!c.traits && c.traits.includes(t);
-export const isFlyer = c => FLYERS.has(c.type);
+export const isFlyer = c => SPECIES[c.type]?.habitat === 'air';
+export const isAquatic = c => SPECIES[c.type]?.habitat === 'aquatic';
+const canTraverse = (c, w, x, y) => isFlyer(c) ||
+  (isAquatic(c) ? isWater(tileAt(w, x, y)) : isWalkable(tileAt(w, x, y)));
+
+export function findCreatureSpawn(w, type, x, y) {
+  const creature = { type };
+  const valid = (sx, sy) => sx >= 0 && sy >= 0 && sx < w.width && sy < w.height &&
+    (isFlyer(creature) || (isAquatic(creature) ? isWater(tileAt(w, sx, sy)) : isWalkable(tileAt(w, sx, sy))));
+  if (valid(x, y)) return { x, y };
+  for (let r = 1; r <= 8; r++) {
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+      if (valid(x + dx, y + dy)) return { x: x + dx, y: y + dy };
+    }
+  }
+  return null;
+}
 
 let nextId = 1;
 export const syncCreatureIds = cs => { nextId = cs.reduce((m, c) => Math.max(m, c.id | 0), 0) + 1; };
@@ -70,10 +85,10 @@ export const creatureCount = (cs, t) => cs.filter(c => c.type === t).length;
 export function safeMove(c, w, nx, ny) {
   nx = Math.max(1, Math.min(w.width - 2, nx)); ny = Math.max(1, Math.min(w.height - 2, ny));
   const place = (x, y) => { c.x = x; c.y = y; c.px = x; c.py = y; c.tx = null; c.food = null; return true; };
-  if (isFlyer(c) || isWalkable(tileAt(w, Math.round(nx), Math.round(ny)))) return place(nx, ny);
+  if (isFlyer(c) || (isAquatic(c) ? isWater(tileAt(w, Math.round(nx), Math.round(ny))) : isWalkable(tileAt(w, Math.round(nx), Math.round(ny))))) return place(nx, ny);
   for (let r = 1; r <= 6; r++) for (let i = 0; i < 10; i++) {
     const x = Math.round(nx) + randomInt(-r, r), y = Math.round(ny) + randomInt(-r, r);
-    if (isWalkable(tileAt(w, x, y))) return place(x, y);
+    if (isAquatic(c) ? isWater(tileAt(w, x, y)) : isWalkable(tileAt(w, x, y))) return place(x, y);
   }
   return false;
 }
@@ -108,7 +123,7 @@ function stepTo(c, tx, ty, w, mult = 1) {
   const dx = tx - c.x, dy = ty - c.y, d = Math.hypot(dx, dy);
   if (d < .35) return ARRIVED;
   const sp = Math.min(d, STATS[c.type].speed * mult * (hasTrait(c, 'swift') ? 1.25 : 1)), ux = dx / d * sp, uy = dy / d * sp;
-  const ok = (x, y) => isFlyer(c) || isWalkable(tileAt(w, Math.round(x), Math.round(y)));
+  const ok = (x, y) => canTraverse(c, w, Math.round(x), Math.round(y));
   let moved = false;
   if (ok(c.x + ux, c.y + uy)) { c.x += ux; c.y += uy; moved = true; }
   else if (Math.abs(ux) > .01 && ok(c.x + ux, c.y)) { c.x += ux; moved = true; }   // slide along obstacles
@@ -126,7 +141,7 @@ function wander(c, w) {
     c.tx = null; c.stuck = 0;
     for (let i = 0; i < 8; i++) {
       const x = c.x + randomInt(-r, r), y = c.y + randomInt(-r, r);
-      if (isFlyer(c) || isWalkable(tileAt(w, Math.round(x), Math.round(y)))) { c.tx = x; c.ty = y; break; }
+      if (canTraverse(c, w, Math.round(x), Math.round(y))) { c.tx = x; c.ty = y; break; }
     }
     if (c.tx == null) { c.wait = 10; return; }
   }
@@ -260,7 +275,7 @@ export function updateCreatures(w, cs, effects = [], h = []) {
     if (c.frozen > 0) { c.frozen--; out.push(c); continue; }
 
     const rx = Math.round(c.x), ry = Math.round(c.y);
-    if (!isFlyer(c) && !isWalkable(tileAt(w, rx, ry)) && !safeMove(c, w, c.x, c.y)) c.hp -= 5; // flooded: swim to shore or drown
+    if (!canTraverse(c, w, rx, ry) && !safeMove(c, w, c.x, c.y)) c.hp -= 5; // flooded creatures seek valid habitat or drown
     if (w.fire.has(`${rx},${ry}`)) { c.hp -= 7; c.tx = null; }
     eat(c, w);
 

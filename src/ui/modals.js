@@ -1,9 +1,9 @@
 import { portrait } from './sprites.js';
 
 export function showStartModal({ hasSave, onNew, onContinue, onHelp }) {
-  const cast = ['human', 'elf', 'dwarf', 'orc', 'sheep', 'wolf', 'unicorn', 'dragon'].map(t => `<img src="${portrait(t)}" alt="${t}">`).join('');
+  const cast = ['human', 'elf', 'dwarf', 'orc', 'goblin', 'sheep', 'wolf', 'dragon', 'phoenix', 'hydra', 'lich'].map(t => `<img src="${portrait(t)}" alt="${t}">`).join('');
   document.querySelector('#app').innerHTML = `<div class="modal"><div class="modal-card"><h1>Godbox</h1><div class="cast">${cast}</div>
-    <p>Create humans, elves and dwarves and watch them gather food, raise settlements, forge armies and go to war. Shape the land, summon weather, and decide who thrives.</p>
+    <p>Spawn fantasy creatures from the Life tools and watch the world react to their needs and species relationships. Humans, elves, dwarves and orcs can gather food, raise settlements, forge armies and go to war. Shape the land, summon weather, and decide who thrives.</p>
     <div class="row"><button class="btn" id="new">Create world</button>${hasSave ? '<button class="btn secondary" id="continue">Continue</button>' : ''}<button class="btn secondary" id="help">How to play</button></div></div></div>`;
   document.querySelector('#new').onclick = () => { if (hasSave && !confirm('Start a new world? Your saved world will be replaced.')) return; onNew(); };
   const c = document.querySelector('#continue'); if (c) c.onclick = onContinue;
@@ -20,6 +20,7 @@ export function showHelpModal() {
     <b>Camera:</b> right-drag, middle-drag, or hold Space and drag to pan. WASD or arrows also pan. Scroll to zoom. Click the minimap to jump.<br><br>
     <b>Kingdoms:</b> every settlement is a kingdom with its own banner colour. Its land is tinted and outlined on the map; roofs and flags use the same colour. Press B or use the Borders button to hide the political map. Neighbours may swear alliances (dotted lines), allies join each other's wars, a beaten kingdom can be conquered into its enemy's realm, and subjects sometimes rebel. Orcs start fights more often.<br><br><b>Keys:</b> P pauses, 1 to 4 set speed, [ and ] change brush size, M mutes, B toggles borders, Esc returns to Inspect.<br><br>
     <b>Food:</b> berries, fish (eaten from the shore), forests and sheep feed the intelligent races.<br><br>
+    <b>Creature AI:</b> open the Life category to spawn fantasy species. Inspect a creature to see its current intent, energy and safety need.<br><br>
     <b>Military:</b> food and wood make weapons; stone makes armor and towers. Strong neighbours may go to war.<br><br>
     <b>Night:</b> the world darkens at night; campfires and flames keep glowing.</p>
     <button class="btn" id="closeHelp">Close</button></div></div>`);

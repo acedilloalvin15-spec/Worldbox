@@ -1,4 +1,11 @@
+import { SPECIES } from './creatures/species.js';
+
 const P = (id, icon, label, description, category, brush = false) => ({ id, icon, label, description, category, brush });
+const coreCreaturePowers = new Set(['human', 'elf', 'dwarf', 'orc', 'dragon', 'sheep', 'wolf']);
+const additionalCreaturePowers = Object.entries(SPECIES)
+  .filter(([id]) => !coreCreaturePowers.has(id))
+  .map(([id, species]) => P(id, species.icon, species.label, `Spawn ${species.label.toLowerCase()}.`, 'Life'));
+
 export const POWERS = [
   P('inspect', '🔍', 'Inspect', 'Click a creature or settlement.', 'Tools'),
   P('human', '🧍', 'Human', 'Spawn adaptable humans.', 'Life'),
@@ -8,6 +15,7 @@ export const POWERS = [
   P('dragon', '🐉', 'Create Dragon', 'Create a dragon directly on the map.', 'Life'),
   P('sheep', '🐑', 'Sheep', 'Spawn herbivores.', 'Life'),
   P('wolf', '🐺', 'Wolf', 'Spawn predators.', 'Life'),
+  ...additionalCreaturePowers,
   P('berry_bush', '🫐', 'Berry Bush', 'Create food.', 'Food', true),
   P('fish', '🐟', 'Fish', 'Add fish to water.', 'Food', true),
   P('land', '🟫', 'Land', 'Raise grassland.', 'Terrain', true),

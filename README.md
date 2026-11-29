@@ -67,3 +67,4 @@ a day/night cycle and a full set of god powers. All art is generated at runtime;
 - Species stats, diets, and behavior thresholds are configured in `src/data/creatures/species.js`.
 - Directional species relationships are configured in `src/data/creatures/relationships.js`; unspecified pairs are neutral.
 - `src/simulation/creatures/` separates needs from action scoring. Hunting requires both a configured predator relationship and sufficient hunger; nearby predators raise the safety priority.
+- The Life tool category exposes the configured fantasy roster for spawning, with generated pixel-art sprites and inspectable AI intent/needs.

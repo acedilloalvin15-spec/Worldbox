@@ -5,6 +5,7 @@ import { rasterToCanvas } from './bitmap.js';
 import * as B from './spritebuild.js';
 import { drawFlame } from './tiles.js';
 import { pxGlow } from './pixfx.js';
+import { SPECIES } from '../data/creatures/species.js';
 
 const FRAME_MS = 130;
 export const SIZES = B.SIZES;
@@ -60,8 +61,11 @@ export function drawCreature(ctx, c, time, alpha) {
   ctx.imageSmoothingEnabled = false;
 
   ctx.globalAlpha = .3; ctx.drawImage(shadow, Math.round(p.x - w * .4), Math.round(p.feet - 2), Math.round(w * .8), 3); ctx.globalAlpha = 1;
-  const tint = c.frozen > 0 ? 'rgba(150,220,255,.55)' : c.curse ? 'rgba(120,40,160,.4)' : c.plague ? 'rgba(110,255,120,.3)' : c.blessed ? 'rgba(255,230,120,.2)' : null;
-  blit(ctx, sh, frame * w, w, h, dx, dy, flip, tint);
+  const conditionTint = c.frozen > 0 ? 'rgba(150,220,255,.55)' : c.curse ? 'rgba(120,40,160,.4)' : c.plague ? 'rgba(110,255,120,.3)' : c.blessed ? 'rgba(255,230,120,.2)' : null;
+  const color = SPECIES[c.type]?.tint;
+  const match = color?.match(/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i);
+  const speciesTint = match ? `rgba(${parseInt(match[1], 16)},${parseInt(match[2], 16)},${parseInt(match[3], 16)},.38)` : null;
+  blit(ctx, sh, frame * w, w, h, dx, dy, flip, conditionTint || speciesTint);
   if (c.race && gear[c.race]) {
     const g = gear[c.race];
     if (c.armor > 0) blit(ctx, g.armor[Math.min(3, c.armor)], frame * w, w, h, dx, dy, flip, null);

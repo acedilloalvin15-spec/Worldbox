@@ -1,6 +1,7 @@
 import { STATS, TRAITS } from '../simulation/creatures.js';
 import { portrait } from './sprites.js';
 import { territoryRadius } from '../simulation/territory.js';
+import { SPECIES } from '../data/creatures/species.js';
 
 const cap = s => s[0].toUpperCase() + s.slice(1);
 const bar = (cls, pct) => `<div class="bar ${cls}"><div style="width:${Math.max(0, Math.min(100, pct))}%"></div></div>`;
@@ -8,12 +9,14 @@ const chip = (cls, text) => `<span class="chip ${cls}">${text}</span>`;
 
 export function renderInspector({ selection, civs }) {
   if (selection?.kind === 'creature') {
-    const c = selection.ref, st = STATS[c.type];
+    const c = selection.ref, st = STATS[c.type], species = SPECIES[c.type];
     const traitChips = (c.traits || []).map(t => chip('blue', TRAITS[t] || t)).join('');
     const chips = [c.plague && chip('green', 'Plague'), c.curse && chip('purple', 'Cursed'), c.blessed && chip('gold', 'Blessed'), c.frozen > 0 && chip('blue', 'Frozen'), c.hunger > 70 && chip('orange', 'Starving'), c.weapons > 0 && chip('', `Weapon ${c.weapons}`), c.armor > 0 && chip('', `Armor ${c.armor}`)].filter(Boolean).join('');
-    return `<div class="panel"><div class="who"><img class="portrait" src="${portrait(c.type)}" alt=""><div><h3>${c.name || cap(c.type)}</h3><p>${cap(c.type)}, attack ${c.attack}, defense ${c.defense}${c.kills ? `, ${c.kills} kill${c.kills > 1 ? 's' : ''}` : ''}</p></div></div>
+    return `<div class="panel"><div class="who"><img class="portrait" src="${portrait(c.type)}" alt=""><div><h3>${c.name || species.label || cap(c.type)}</h3><p>${species.label || cap(c.type)}, attack ${c.attack}, defense ${c.defense}${c.kills ? `, ${c.kills} kill${c.kills > 1 ? 's' : ''}` : ''}</p></div></div>
       <p>Health ${Math.max(0, Math.round(c.hp))} / ${c.maxHp}</p>${bar('hp', c.hp / c.maxHp * 100)}
       <p>Hunger ${Math.round(c.hunger)}%</p>${bar('hunger', c.hunger)}
+      <p>Intent ${cap((c.intent || 'wander').replaceAll('_', ' '))} · Energy ${Math.round(c.needs?.energy ?? 100)}%</p>${bar('energy', c.needs?.energy ?? 100)}
+      <p>Safety need ${Math.round(c.needs?.safety ?? 0)}%</p>${bar('safety', c.needs?.safety ?? 0)}
       <p>Age ${Math.round(c.age)} of ${Math.round(st.maxAge * (c.blessed ? 1.4 : 1))}</p>${bar('age', c.age / (st.maxAge * (c.blessed ? 1.4 : 1)) * 100)}
       <div class="chips">${traitChips}${chips || chip('green', 'Healthy')}</div></div>`;
   }

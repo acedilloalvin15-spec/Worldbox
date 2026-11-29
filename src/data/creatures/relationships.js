@@ -8,7 +8,17 @@ export const RELATIONSHIPS = {
   dragon: {
     human: 'predator', elf: 'predator', dwarf: 'predator', orc: 'predator',
     sheep: 'predator', wolf: 'predator', unicorn: 'predator'
-  }
+  },
+  phoenix: { sheep: 'predator', wolf: 'predator', goblin: 'predator' },
+  griffin: { sheep: 'predator', goblin: 'predator', fairy: 'predator' },
+  kraken: { human: 'predator', elf: 'predator', dwarf: 'predator', orc: 'predator', sheep: 'predator' },
+  zombie: { human: 'predator', elf: 'predator', dwarf: 'predator', orc: 'predator', goblin: 'predator' },
+  vampire: { human: 'predator', elf: 'predator', dwarf: 'predator', orc: 'predator', goblin: 'predator' },
+  werewolf: { human: 'predator', elf: 'predator', dwarf: 'predator', orc: 'predator', sheep: 'predator' },
+  demon: { human: 'predator', elf: 'predator', dwarf: 'predator', orc: 'predator', goblin: 'predator' },
+  giant_spider: { human: 'predator', elf: 'predator', dwarf: 'predator', orc: 'predator', sheep: 'predator', goblin: 'predator' },
+  hydra: { human: 'predator', elf: 'predator', dwarf: 'predator', orc: 'predator', sheep: 'predator', wolf: 'predator' },
+  leviathan: { human: 'predator', elf: 'predator', dwarf: 'predator', orc: 'predator', sheep: 'predator' }
 };
 
 export function relationshipBetween(first, second) {

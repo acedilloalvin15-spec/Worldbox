@@ -2,8 +2,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { SPECIES } from '../../data/creatures/species.js';
 import { relationshipBetween } from '../../data/creatures/relationships.js';
+import { POWERS } from '../../data/powers.js';
 import { chooseAction } from './decision.js';
 import { createNeeds, updateNeeds } from './needs.js';
+import { SIZES, buildCreatureSheets } from '../../ui/spritebuild.js';
+import { applyPower } from '../effects.js';
+import { TERRAIN as T, tileAt } from '../world.js';
 
 const creature = (type, hunger = 0, hp = 100) => ({
   type, hunger, hp, maxHp: 100, needs: createNeeds()
@@ -52,4 +56,25 @@ test('needs retain hunger compatibility while tracking energy', () => {
   updateNeeds(c, SPECIES.human, true);
   assert.equal(c.hunger, SPECIES.human.stats.hungerRate);
   assert.equal(c.needs.energy, 99.92);
+});
+
+test('configured fantasy creatures have spawn controls and renderable sprite sheets', () => {
+  const sheets = buildCreatureSheets().sheets;
+  for (const [type, species] of Object.entries(SPECIES)) {
+    assert.ok(POWERS.some(power => power.id === type), `${type} has a spawn control`);
+    assert.ok(SIZES[type], `${type} has sprite dimensions`);
+    assert.ok(sheets[type], `${type} has a sprite sheet`);
+    assert.ok(species.label && species.icon, `${type} has visible display metadata`);
+  }
+});
+
+test('land and aquatic creatures spawn in matching terrain', () => {
+  const world = { width: 8, height: 8, tiles: Array(64).fill(T.GRASS), fire: new Set(), tick: 0 };
+  world.tiles[4 * world.width + 4] = T.WATER;
+  const creatures = [];
+  applyPower(world, creatures, [], 'goblin', 2, 2, 1, [], null, [], true);
+  applyPower(world, creatures, [], 'kraken', 4, 4, 1, [], null, [], true);
+
+  assert.equal(creatures[0].type, 'goblin');
+  assert.equal(tileAt(world, Math.round(creatures[1].x), Math.round(creatures[1].y)), T.WATER);
 });
