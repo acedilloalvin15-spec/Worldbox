@@ -8,6 +8,7 @@ const VARIANTS = 4, base = {};
 for (const t of Object.values(T)) { base[t] = []; for (let v = 0; v < VARIANTS; v++) base[t].push(toCanvas(B.buildTile(t, v))); }
 const trees = B.buildTrees().map(toCanvas), peaks = B.buildPeaks().map(toCanvas), bushes = B.buildBushes().map(toCanvas);
 const flames = B.buildFlames().map(toCanvas), fish = toCanvas(B.buildFish());
+const terrainCache = { canvas: null, world: null, frame: -1 };
 
 export function drawFlame(ctx, x, y, time, seed = 0) {
   const f = flames[(Math.floor(time / 90) + seed) % flames.length];
@@ -17,29 +18,44 @@ export function drawFlame(ctx, x, y, time, seed = 0) {
 const landish = t => t !== T.DEEP_WATER && t !== T.WATER && t !== T.FISH;
 
 export function drawTerrain(ctx, w, x0, y0, x1, y1, time) {
-  ctx.imageSmoothingEnabled = false;
-  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
-    const t = w.tiles[y * w.width + x], v = hash2(x, y) & 3, px = x * TS, py = y * TS;
-    ctx.drawImage((base[t] || base[T.GRASS])[v], px, py);
-    if (t === T.DEEP_WATER || t === T.WATER || t === T.FISH) {
-      const h = hash2(x * 3 + 1, y * 5 + 2);
-      if ((h & 3) === 0) {                                   // drifting sparkle
-        ctx.globalAlpha = .2 + .18 * Math.sin(time * .002 + (h >>> 8) % 7);
-        ctx.fillStyle = '#fff'; ctx.fillRect(px + (h >>> 4) % 11, py + (h >>> 10) % 13, 3, 1); ctx.globalAlpha = 1;
-      }
-      if (t !== T.DEEP_WATER) {                              // shoreline foam
-        const m = (landish(tileAt(w, x, y - 1)) ? 1 : 0) | (landish(tileAt(w, x + 1, y)) ? 2 : 0) | (landish(tileAt(w, x, y + 1)) ? 4 : 0) | (landish(tileAt(w, x - 1, y)) ? 8 : 0);
-        if (m) {
-          ctx.globalAlpha = .45 + .2 * Math.sin(time * .003 + x + y); ctx.fillStyle = '#eaf8ff';
-          if (m & 1) ctx.fillRect(px, py, TS, 1);
-          if (m & 2) ctx.fillRect(px + TS - 1, py, 1, TS);
-          if (m & 4) ctx.fillRect(px, py + TS - 1, TS, 1);
-          if (m & 8) ctx.fillRect(px, py, 1, TS);
-          ctx.globalAlpha = 1;
+  const frame = Math.floor(time / 100);
+  if (!terrainCache.canvas || terrainCache.world !== w || terrainCache.frame !== frame) {
+    if (!terrainCache.canvas || terrainCache.world !== w || terrainCache.canvas.width !== w.width * TS || terrainCache.canvas.height !== w.height * TS) {
+      terrainCache.canvas = document.createElement('canvas');
+      terrainCache.canvas.width = w.width * TS;
+      terrainCache.canvas.height = w.height * TS;
+      terrainCache.world = w;
+    }
+
+    const layer = terrainCache.canvas.getContext('2d');
+    layer.imageSmoothingEnabled = false;
+    layer.clearRect(0, 0, terrainCache.canvas.width, terrainCache.canvas.height);
+    for (let y = 0; y < w.height; y++) for (let x = 0; x < w.width; x++) {
+      const t = w.tiles[y * w.width + x], v = hash2(x, y) & 3, px = x * TS, py = y * TS;
+      layer.drawImage((base[t] || base[T.GRASS])[v], px, py);
+      if (t === T.DEEP_WATER || t === T.WATER || t === T.FISH) {
+        const h = hash2(x * 3 + 1, y * 5 + 2);
+        if ((h & 3) === 0) {
+          layer.globalAlpha = .2 + .18 * Math.sin(time * .002 + (h >>> 8) % 7);
+          layer.fillStyle = '#fff'; layer.fillRect(px + (h >>> 4) % 11, py + (h >>> 10) % 13, 3, 1); layer.globalAlpha = 1;
+        }
+        if (t !== T.DEEP_WATER) {
+          const m = (landish(tileAt(w, x, y - 1)) ? 1 : 0) | (landish(tileAt(w, x + 1, y)) ? 2 : 0) | (landish(tileAt(w, x, y + 1)) ? 4 : 0) | (landish(tileAt(w, x - 1, y)) ? 8 : 0);
+          if (m) {
+            layer.globalAlpha = .45 + .2 * Math.sin(time * .003 + x + y); layer.fillStyle = '#eaf8ff';
+            if (m & 1) layer.fillRect(px, py, TS, 1);
+            if (m & 2) layer.fillRect(px + TS - 1, py, 1, TS);
+            if (m & 4) layer.fillRect(px, py + TS - 1, TS, 1);
+            if (m & 8) layer.fillRect(px, py, 1, TS);
+            layer.globalAlpha = 1;
+          }
         }
       }
     }
+    terrainCache.frame = frame;
   }
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(terrainCache.canvas, 0, 0);
 }
 
 // Tall tiles are drawn row by row so creatures can walk in front of / behind them.
