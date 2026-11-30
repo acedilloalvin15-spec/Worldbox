@@ -2,9 +2,9 @@ import { portrait } from './sprites.js';
 
 export function showStartModal({ hasSave, onNew, onContinue, onHelp }) {
   const cast = ['human', 'elf', 'dwarf', 'orc', 'goblin', 'sheep', 'wolf', 'dragon', 'phoenix', 'hydra', 'lich'].map(t => `<img src="${portrait(t)}" alt="${t}">`).join('');
-  document.querySelector('#app').innerHTML = `<div class="modal"><div class="modal-card"><h1>Godbox</h1><div class="cast">${cast}</div>
-    <p>Spawn fantasy creatures from the Life tools and watch the world react to their needs and species relationships. Humans, elves, dwarves and orcs can gather food, raise settlements, forge armies and go to war. Shape the land, summon weather, and decide who thrives.</p>
-    <div class="row"><button class="btn" id="new">Create world</button>${hasSave ? '<button class="btn secondary" id="continue">Continue</button>' : ''}<button class="btn secondary" id="help">How to play</button></div></div></div>`;
+  document.querySelector('#app').innerHTML = `<div class="modal"><div class="modal-card start-card"><div class="start-brand"><span class="logo">W</span><div><b>WORLDFORGE</b><small>A GODLY SANDBOX</small></div></div><h1>Create a world</h1><div class="seed-preview"><div class="seed-map"><span class="seed-island"></span></div></div>
+    <p class="start-copy">Shape the land, raise civilizations, and fill the world with life.</p>
+    <button class="btn world-create" id="new">Save &amp; create world <span>›</span></button>${hasSave ? '<button class="btn secondary" id="continue">Continue world</button>' : ''}<button class="btn secondary" id="help">How to play</button></div></div>`;
   document.querySelector('#new').onclick = () => { if (hasSave && !confirm('Start a new world? Your saved world will be replaced.')) return; onNew(); };
   const c = document.querySelector('#continue'); if (c) c.onclick = onContinue;
   document.querySelector('#help').onclick = onHelp;

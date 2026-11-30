@@ -66,8 +66,8 @@ function onNewWorld() {
 // ---------- DOM + loop ----------
 function beginSession() {
   cancelAnimationFrame(rafId); resizeObs?.disconnect(); resetHudCache(); lastInspector = lastHistory = '';
-  app.innerHTML = `<div class="topbar"><div class="brand"><span class="logo"></span><h1>Godbox</h1></div><div id="badges" class="badges"></div>
-    <button class="journal-toggle" id="journalToggle" title="World history and selected details" aria-label="Toggle world journal">📜</button></div>
+  app.innerHTML = `<div class="topbar"><div class="brand"><span class="logo">W</span><div class="brand-copy"><b>WORLDFORGE</b><small>YOUR GODLY SANDBOX</small></div></div><div id="badges" class="badges"></div>
+    <button class="journal-toggle" id="journalToggle" title="World history and selected details" aria-label="Toggle world journal">☰</button></div>
     <div class="layout"><main class="center"><canvas id="world" class="world"></canvas><div class="controls" id="controls"></div><canvas id="minimap" class="minimap" width="190" height="131"></canvas>
       <aside id="rightbar" class="rightbar"><div id="inspector"></div><div id="history" class="histwrap" style="flex:1;min-height:0;display:flex;flex-direction:column"></div></aside>
     </main><aside id="sidebar" class="sidebar"></aside></div>`;
