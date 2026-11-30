@@ -97,3 +97,9 @@ The main simulation tick now advances settlement founding, civilization economy 
 - Citizens receive persistent professions and travel toward relevant workplaces; guards and soldiers move toward enemy settlements during wars.
 - Battle casualties prioritize actual assigned soldiers instead of selecting only random nearby civilians.
 - Regression tests cover live-loop integration, stage progression gating, citizen professions, farms, diplomacy, and castle sprite generation.
+
+
+### Historical references and simulation accuracy
+The in-game **World menu → References & historical context** panel lists further reading and explains which mechanics are historical inspiration versus fictional balancing rules. The progression ladder is intentionally an abstraction: real societies did not all follow a single linear path.
+
+Civilization stage changes now use transactional building placement. A stage transition only commits when every required structure for that transition can be placed on valid walkable tiles; resource costs are charged only after placement succeeds. This prevents a settlement from receiving a new stage while the required buildings are absent.
