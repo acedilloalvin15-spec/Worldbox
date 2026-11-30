@@ -30,6 +30,40 @@ function drawTerritory(ctx, world, civs, x0, y0, x1, y1) {
   }
 }
 
+// Small animated war parties make active campaigns visible on the world map.
+// Combat resolution remains simulation-driven in civilizations.js; these sprites are its visual layer.
+function drawWarParties(ctx, civs, time, x0, y0, x1, y1) {
+  const byId = new Map(civs.map(c => [c.id, c]));
+  for (const a of civs) for (const id of a.atWarWith || []) {
+    const b = byId.get(id); if (!b || b.id < a.id) continue;
+    const ax = (a.x + .5) * TS, ay = (a.y + .5) * TS;
+    const bx = (b.x + .5) * TS, by = (b.y + .5) * TS;
+    const mx = (ax + bx) / 2, my = (ay + by) / 2;
+    if (mx / TS < x0 - 4 || mx / TS > x1 + 4 || my / TS < y0 - 4 || my / TS > y1 + 4) continue;
+    const dx = bx - ax, dy = by - ay, len = Math.max(1, Math.hypot(dx, dy));
+    const nx = -dy / len, ny = dx / len;
+    const phase = (time * .00022) % 1;
+    for (let side = 0; side < 2; side++) {
+      const startX = side ? bx : ax, startY = side ? by : ay;
+      const direction = side ? -1 : 1;
+      const advance = side ? 1 - phase : phase;
+      for (let i = 0; i < 4; i++) {
+        const spread = (i - 1.5) * 5;
+        const x = startX + dx * direction * advance * .38 + nx * spread;
+        const y = startY + dy * direction * advance * .38 + ny * spread;
+        ctx.fillStyle = '#101820'; ctx.fillRect(Math.round(x - 2), Math.round(y + 1), 5, 2);
+        ctx.fillStyle = side ? b.color : a.color; ctx.fillRect(Math.round(x - 2), Math.round(y - 4), 5, 5);
+        ctx.fillStyle = '#f4d7a1'; ctx.fillRect(Math.round(x - 1), Math.round(y - 7), 3, 3);
+        ctx.fillStyle = '#d9e2e8'; ctx.fillRect(Math.round(x + (side ? -4 : 3)), Math.round(y - 8), 1, 7);
+      }
+    }
+    const pulse = .45 + .35 * Math.sin(time * .012);
+    ctx.fillStyle = `rgba(255,220,130,${pulse.toFixed(2)})`;
+    ctx.fillRect(Math.round(mx - 2), Math.round(my - 2), 4, 4);
+    ctx.fillStyle = '#fff1c2'; ctx.fillRect(Math.round(mx - 1), Math.round(my - 5), 2, 2);
+  }
+}
+
 // Dotted lines tie allied capitals together.
 function drawAlliances(ctx, civs, time) {
   const byId = new Map(civs.map(c => [c.id, c]));
@@ -54,6 +88,7 @@ export function renderWorld(canvas, s) {
   const x1 = Math.min(world.width, Math.ceil((camera.x + vw / z) / TS) + 1), y1 = Math.min(world.height, Math.ceil((camera.y + vh / z) / TS) + 1);
   drawTerrain(ctx, world, x0, y0, x1, y1, time);
   if (showBorders && civs.length) { drawTerritory(ctx, world, civs, x0, y0, x1, y1); drawAlliances(ctx, civs, time); }
+  if (civs.length) drawWarParties(ctx, civs, time, x0, y0, x1, y1);
 
   // bucket creatures and buildings by the row their feet are on, so they interleave correctly with trees and peaks
   const rows = new Map(), put = (row, item) => { const l = rows.get(row); if (l) l.push(item); else rows.set(row, [item]); };

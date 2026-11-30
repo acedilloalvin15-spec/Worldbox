@@ -3,23 +3,13 @@
 import { newRaster, blit, outline, buildSheet, shade, hexRgb } from './bitmap.js';
 import * as D from './spritedata.js';
 import { rng } from './pixel.js';
-import { SPECIES } from '../data/creatures/species.js';
 
 export const OUT = '#1b1420';
 export const FRAMES = 4;
 // [cell width, cell height, row where the feet end]
-const SPECIES_SIZE = {
-  humanoid: [14, 14, 13], giant: [28, 28, 26], winged: [18, 16, 15],
-  beast: [19, 18, 17], aquatic: [21, 16, 15], serpent: [21, 16, 15],
-  spider: [20, 12, 11], undead: [14, 14, 13]
-};
-const EXTRA_SIZES = Object.fromEntries(Object.entries(SPECIES)
-  .filter(([, species]) => species.sprite)
-  .map(([type, species]) => [type, SPECIES_SIZE[species.sprite]]));
 export const SIZES = {
   human: [14, 14, 13], elf: [14, 14, 13], dwarf: [14, 14, 13], orc: [14, 14, 13],
-  sheep: [15, 9, 9], wolf: [19, 9, 9], unicorn: [20, 12, 12], dragon: [30, 16, 16],
-  ...EXTRA_SIZES
+  sheep: [15, 9, 9], wolf: [19, 9, 9], fox: [19, 9, 9], bear: [19, 12, 12], turtle: [18, 10, 10], unicorn: [20, 12, 12], dragon: [30, 16, 16]
 };
 export const RACES = ['human', 'elf', 'dwarf', 'orc'];
 
@@ -51,61 +41,6 @@ function dragonSheet() {
   return buildSheet(30, 16, frames, '#2a0a08');
 }
 
-const AQUATIC = {
-  pal: { p: '#7652a2', P: '#4d3470', e: '#f5dc72', d: '#452d64', l: '#bd8de0' },
-  body: ['......pppppp......', '....pppPPppppp....', '..pppPPPPPPpppp...', '.pppPPPPPPPPppppp.', '..ppppPPPPpppppp...', '....pppppppppp.....'],
-  legsA: ['.p..p..p..p..p..p.', 'p...p...p...p...p..'],
-  legsB: ['..p..p..p..p..p..p.', '..p...p...p...p...p']
-};
-const SPIDER = {
-  pal: { d: '#733d49', D: '#482631', r: '#c34b55', e: '#ffdc72', l: '#241a25' },
-  body: ['......dd......', '....dddddd....', '..dddDddDddd..', '.dddDddddDddd.', '..dddddddddd..', '....dddddd....'],
-  legsA: ['dd..dd..dd..dd..dd..', '.d..d....d..d....d...'],
-  legsB: ['.dd..dd..dd..dd..dd..', '..d..d..d..d..d..d...']
-};
-
-function scaledRows(rows, factor) {
-  return rows.flatMap(row => {
-    const scaled = [...row].map(pixel => pixel.repeat(factor)).join('');
-    return Array(factor).fill(scaled);
-  });
-}
-
-function scaledHumanoidSheet(factor = 1) {
-  const top = scaledRows(D.HUMANOID.orc.top, factor), legsA = scaledRows(D.LEGS[0], factor);
-  const legsB = scaledRows(D.LEGS[1], factor), stand = scaledRows(STAND_LEGS, factor);
-  const width = 14 * factor, height = 14 * factor;
-  const frame = legs => [[top, humanoidPal('orc'), 2 * factor, factor], [legs, humanoidPal('orc'), 2 * factor, 11 * factor]];
-  return buildSheet(width, height, [frame(legsA), frame(stand), frame(legsB), frame(stand)], OUT);
-}
-
-function wingedSheet() {
-  const wings = [
-    'bb..............bb',
-    'bbbb..........bbbb',
-    '..bbbb......bbbb..',
-    '....bbbb..bbbb....',
-    '......bbbbbb......',
-    '........bb........'
-  ];
-  const top = D.HUMANOID.elf.top, legs = [D.LEGS[0], STAND_LEGS, D.LEGS[1], STAND_LEGS];
-  const pal = { ...humanoidPal('elf'), b: '#4a342f', w: '#f4efe2' };
-  return buildSheet(18, 16, legs.map(l => [[wings, pal, 0, 3], [top, pal, 4, 1], [l, pal, 4, 11]]), OUT);
-}
-
-function speciesSheet(species) {
-  switch (species.sprite) {
-    case 'giant': return scaledHumanoidSheet(2);
-    case 'winged': return wingedSheet();
-    case 'beast': return animalSheet(D.WOLF, 19, 9, 9);
-    case 'aquatic': return animalSheet(AQUATIC, 21, 6, 9);
-    case 'serpent': return animalSheet(AQUATIC, 21, 6, 9);
-    case 'spider': return animalSheet(SPIDER, 20, 6, 6);
-    case 'undead': return humanoidSheet('orc');
-    default: return humanoidSheet('orc');
-  }
-}
-
 export function buildCreatureSheets() {
   const sheets = {}, gear = {};
   for (const race of RACES) {
@@ -116,11 +51,11 @@ export function buildCreatureSheets() {
   }
   sheets.sheep = animalSheet(D.SHEEP, 15, 7, 2);
   sheets.wolf = animalSheet(D.WOLF, 19, 7, 2);
+  sheets.fox = animalSheet(D.FOX, 19, 7, 2);
+  sheets.bear = animalSheet(D.BEAR, 19, 9, 3);
+  sheets.turtle = animalSheet(D.TURTLE, 18, 7, 3);
   sheets.unicorn = animalSheet(D.UNICORN, 20, 9, 3);
   sheets.dragon = dragonSheet();
-  for (const [type, species] of Object.entries(SPECIES)) {
-    if (!sheets[type] && species.sprite) sheets[type] = speciesSheet(species);
-  }
   return { sheets, gear };
 }
 

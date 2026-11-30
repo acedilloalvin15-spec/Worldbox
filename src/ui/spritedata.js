@@ -154,10 +154,10 @@ export const DRAGON = {
 
 // ---- buildings: palette keys r/R roof, w/W wall, d door, y window, t trim ----
 export const STRUCT_PAL = {
-  human: { r: '#a8552f', R: '#7d3a1f', w: '#c79a5e', W: '#9b7340', d: '#4a2e18', y: '#ffe9a0', t: '#e8c98a', s: '#8d8d92', S: '#6d6d75' },
-  elf: { r: '#3f9a63', R: '#2c7248', w: '#e3dab2', W: '#b9ad84', d: '#6b4a2a', y: '#e8ffd0', t: '#f6efc8', s: '#c8c0a0', S: '#a39b7c' },
-  dwarf: { r: '#566272', R: '#3a4452', w: '#9a9aa2', W: '#6f6f78', d: '#3a2a1b', y: '#ffcf70', t: '#d9b868', s: '#9a9aa2', S: '#6f6f78' },
-  orc: { r: '#7a4a2a', R: '#5a3318', w: '#8a6a45', W: '#5f4630', d: '#2d1c10', y: '#ff9a3c', t: '#c9a85a', s: '#7a7468', S: '#55504a' }
+  human: { r: '#a8552f', R: '#7d3a1f', w: '#c79a5e', W: '#9b7340', d: '#4a2e18', y: '#ffe9a0', t: '#e8c98a', g: '#6f9c3d', G: '#4d7029', s: '#8d8d92', S: '#6d6d75' },
+  elf: { r: '#3f9a63', R: '#2c7248', w: '#e3dab2', W: '#b9ad84', d: '#6b4a2a', y: '#e8ffd0', t: '#f6efc8', g: '#76a85a', G: '#4d8048', s: '#c8c0a0', S: '#a39b7c' },
+  dwarf: { r: '#566272', R: '#3a4452', w: '#9a9aa2', W: '#6f6f78', d: '#3a2a1b', y: '#ffcf70', t: '#d9b868', g: '#87964c', G: '#5b6834', s: '#9a9aa2', S: '#6f6f78' },
+  orc: { r: '#7a4a2a', R: '#5a3318', w: '#8a6a45', W: '#5f4630', d: '#2d1c10', y: '#ff9a3c', t: '#c9a85a', g: '#799044', G: '#52652e', s: '#7a7468', S: '#55504a' }
 };
 export const STRUCTS = {
   shelter: [
@@ -203,7 +203,36 @@ export const STRUCTS = {
     '..ssssss..',
     '..ssssss..',
     '..sssdds..',
-    '..SSSddS..']
+    '..SSSddS..'],
+  farm: [
+    '......tt......',
+    '..tt..tt..tt..',
+    '.gggggggggggg.',
+    '.gGgGgGgGgGgG.',
+    '.gggggggggggg.',
+    '.gGgGgGgGgGgG.',
+    '.gggggggggggg.',
+    '....tt..tt....'],
+  market: [
+    '...rrrrrrrr...',
+    '..rrrrrrrrrr..',
+    '.rrrrrrrrrrrr.',
+    '..wwwwwwwwww..',
+    '..wyywwyywwW..',
+    '..wwwwddwwWW..',
+    '..WWWWddWWWW..',
+    '...tt....tt...'],
+  castle: [
+    '..ss..rrrr..ss..',
+    '..ss.rrrrrr.ss..',
+    'ssss.rrrrrr.ssss',
+    'ssss.rrrrrr.ssss',
+    '.wwwwwwwwwwwwww.',
+    '.wyywwwwwwyywwW.',
+    '.wwwwwwddddwwWW.',
+    '.wwwwwwddddwwWW.',
+    '.WWWWWWWWWWWWWW.'
+  ]
 };
 
 // ---- world objects ----
@@ -286,3 +315,24 @@ export const FLAMES = [
   { pal: { r: '#e8541a', o: '#ff7a1f', y: '#ffb83a', w: '#fff0a0' }, rows: ['...y......', '...yo.....', '.r.oyo....', '.roooyor..', '..rooywor.', '.rroywwor.', '.rooywwyor', '.roywwwyor', '.rooywwyor', '..rooyyor.'] }
 ];
 export const SHADOW = { pal: { s: '#000000' }, rows: ['..ssssss..', '.ssssssss.', '..ssssss..'] };
+
+
+// Additional wildlife species, drawn in the same compact pixel-art style.
+export const FOX = {
+  pal: { o: '#d87932', O: '#a94f25', c: '#f0d8b5', e: '#241b18', w: '#f7eee0', l: '#45332a' },
+  body: ['..............oo..', '....oooo.....ooo..', '..ooOOOOoooooOOO..', '.oOOOooooooOOOoc..', 'oOOOoooooooOOOccc.', '.oOOOoooooooOOO...', '..oOOooooooOOo....'],
+  legsA: ['...l..l.....l..l...', '...l..l.....l..l...'],
+  legsB: ['....l..l...l..l....', '....l..l...l..l....']
+};
+export const BEAR = {
+  pal: { b: '#795239', B: '#513723', c: '#c69a70', e: '#211914', n: '#302019', l: '#493326' },
+  body: ['.....bbbbbb.....', '...bbbbbbbbbb...', '..bbBBBBBBBBbb..', '.bbBbbbbbbbbBbb.', 'bbBbbbbbbbbbbBbb', 'bbBbbcbbbbcbbbBbb', '.bbBbbbbbbbbBbb.', '..bbbbbbbbbbbb..', '...bbbbbbbbbb...'],
+  legsA: ['..l..l..l..l..', '..l..l..l..l..', '..l..l..l..l..'],
+  legsB: ['...l..l..l..l.', '...l..l..l..l.', '...l..l..l..l.']
+};
+export const TURTLE = {
+  pal: { g: '#6e9b55', G: '#456b3c', s: '#b5a66c', S: '#82764d', e: '#1d241b', l: '#5a5035' },
+  body: ['......gggg......', '....ggGGGGgg....', '..ggGGGGGGGGgg..', '.ggGGGGGGGGGGgg.', 'ggGGGGGGGGGGGGgg', '.ggGGGGGGGGGGgg.', '..gggggggggggg..'],
+  legsA: ['..l..l....l..l...', '..l..l....l..l...', '..l..l....l..l...'],
+  legsB: ['...l..l..l..l....', '...l..l..l..l....', '...l..l..l..l....']
+};

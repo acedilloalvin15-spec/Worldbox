@@ -1,6 +1,5 @@
 import { countTypes } from '../simulation/creatures.js';
 import { dayInfo } from '../simulation/clock.js';
-import { SPECIES } from '../data/creatures/species.js';
 
 const WEATHER_ICON = { clear: '☀️', rain: '🌧️', storm: '⛈️', snow: '🌨️', heatwave: '🥵', tornado: '🌪️' };
 
@@ -70,12 +69,7 @@ export function resetHudCache() { cache.badges = ''; cache.controls = ''; }
 
 export function updateHud({ world, creatures, speed, paused, civs, weather, muted, borders = true }) {
   const n = countTypes(creatures), day = dayInfo(world.tick), military = civs.reduce((s, c) => s + c.military, 0);
-  const baseTypes = new Set(['human', 'elf', 'dwarf', 'orc', 'sheep', 'wolf']);
-  const extraCreatures = Object.entries(SPECIES)
-    .filter(([type]) => !baseTypes.has(type) && n[type])
-    .map(([type, species]) => `<div class="badge" title="${species.label}">${species.icon} ${n[type]}</div>`)
-    .join('');
-  const badges = `<div class="badge" title="Time of day">${day.icon} Day ${day.day}, ${day.label.toLowerCase()}</div><div class="badge" title="Humans">🧍 ${n.human || 0}</div><div class="badge" title="Elves">🧝 ${n.elf || 0}</div><div class="badge" title="Dwarves">🧔 ${n.dwarf || 0}</div><div class="badge" title="Orcs">👹 ${n.orc || 0}</div><div class="badge" title="Sheep">🐑 ${n.sheep || 0}</div><div class="badge" title="Wolves">🐺 ${n.wolf || 0}</div>${extraCreatures}<div class="badge" title="Settlements">🏘️ ${civs.length}</div><div class="badge" title="Military strength">⚔️ ${military}</div><div class="badge" title="Weather">${WEATHER_ICON[weather?.type] ?? '☀️'} ${weather?.type ?? 'clear'}</div><div class="badge" title="Fires burning">🔥 ${world.fire.size}</div>`;
+  const badges = `<div class="badge" title="Time of day">${day.icon} Day ${day.day}, ${day.label.toLowerCase()}</div><div class="badge" title="Humans">🧍 ${n.human || 0}</div><div class="badge" title="Elves">🧝 ${n.elf || 0}</div><div class="badge" title="Dwarves">🧔 ${n.dwarf || 0}</div><div class="badge" title="Orcs">👹 ${n.orc || 0}</div><div class="badge" title="Sheep">🐑 ${n.sheep || 0}</div><div class="badge" title="Wolves">🐺 ${n.wolf || 0}</div><div class="badge" title="Foxes">🦊 ${n.fox || 0}</div><div class="badge" title="Bears">🐻 ${n.bear || 0}</div><div class="badge" title="Turtles">🐢 ${n.turtle || 0}</div><div class="badge" title="Settlements">🏘️ ${civs.length}</div><div class="badge" title="Military strength">⚔️ ${military}</div><div class="badge" title="Weather">${WEATHER_ICON[weather?.type] ?? '☀️'} ${weather?.type ?? 'clear'}</div><div class="badge" title="Fires burning">🔥 ${world.fire.size}</div>`;
   if (badges !== cache.badges) { document.querySelector('#badges').innerHTML = badges; cache.badges = badges; }
   const sp = v => `<button class="control ${speed === v ? 'active' : ''}" data-speed="${v}" aria-pressed="${speed === v}">${v}x</button>`;
   const controls = `${sp(.5)}${sp(1)}${sp(3)}${sp(8)}<button class="control ${paused ? 'active' : ''}" id="pause">${paused ? 'Resume' : 'Pause'}</button><button class="control ${muted ? 'active' : ''}" id="mute">${muted ? 'Sound off' : 'Sound on'}</button><button class="control ${borders ? 'active' : ''}" id="borders" title="Toggle kingdom borders (B)">Borders</button><button class="control" id="save">Save</button><button class="control" id="fit">Fit view</button>`;

@@ -18,10 +18,10 @@ const NAMES = {
   dwarf: [['Khaz', 'Bor', 'Dun', 'Grim', 'Thrain', 'Kor', 'Brum'], ['gard', 'heim', 'delve', 'hold', 'forge', 'deep']]
 };
 const PLURAL = { human: 'humans', elf: 'elves', dwarf: 'dwarves', orc: 'orcs' };
-export const STAGES = ['camp', 'shelters', 'settlement', 'town'];
-const POP_CAP = { camp: 8, shelters: 12, settlement: 20, town: 32 };
-const BUILD_TARGETS = { camp: {}, shelters: { shelter: 3 }, settlement: { shelter: 2, home: 4 }, town: { shelter: 2, home: 7, stone_hall: 1, tower: 2 } };
-const BUILD_COST = { shelter: { wood: 8 }, home: { wood: 12 }, stone_hall: { wood: 10, stone: 18 }, tower: { stone: 14 } };
+export const STAGES = ['camp', 'shelters', 'settlement', 'town', 'city', 'kingdom'];
+const POP_CAP = { camp: 8, shelters: 12, settlement: 20, town: 32, city: 48, kingdom: 72 };
+const BUILD_TARGETS = { camp: {}, shelters: { shelter: 3 }, settlement: { shelter: 3, home: 4, farm: 1 }, town: { shelter: 3, home: 7, stone_hall: 1, tower: 2, farm: 2, market: 1 }, city: { shelter: 3, home: 12, stone_hall: 2, tower: 4, farm: 5, market: 2 }, kingdom: { shelter: 4, home: 18, stone_hall: 3, tower: 6, farm: 7, market: 3, castle: 1 } };
+const BUILD_COST = { shelter: { wood: 8 }, home: { wood: 12 }, stone_hall: { wood: 10, stone: 18 }, tower: { stone: 14 }, farm: { wood: 10 }, market: { wood: 18, stone: 8 }, castle: { wood: 35, stone: 65 } };
 
 let nid = 1;
 export const syncSettlementIds = civs => { nid = civs.reduce((m, c) => Math.max(m, c.id | 0), 0) + 1; };
@@ -41,8 +41,8 @@ export function createSettlement(race, x, y, civs = []) {
   const s = {
     id: nid++, race, color: pickKingdomColor(civs), name: uniqueName(race, civs), x, y,
     ruler: `${RULERS[race][0]} ${pickRandom(RULERS[race][1])}`,
-    population: 2, food: 60, wood: 0, stone: 0, technology: 1, military: 0,
-    stage: 'camp', structures: [], priority: 'balanced', atWarWith: [], allies: [], empty: 0
+    population: 2, food: 60, wood: 0, stone: 0, technology: 1, techProgress: 0, military: 0,
+    stage: 'camp', structures: [], priority: 'balanced', atWarWith: [], allies: [], empty: 0, warWeariness: 0, prosperity: 0
   };
   s.kingdom = s.id;                                  // realm id: conquered settlements adopt their conqueror's
   return s;
@@ -108,6 +108,25 @@ export function destroyStructures(civs, cx, cy, r, w, h) {
   return total;
 }
 
+// Assign stable civilian jobs and let people visibly travel between their homes and workplaces.
+function updateCitizenRoutines(civ, members, civs, w) {
+  const jobs = ['farmer', 'farmer', 'woodcutter', 'miner', 'builder', 'merchant', 'guard'];
+  members.sort((a, b) => a.id - b.id).forEach((c, i) => {
+    c.profession = c.profession || jobs[i % jobs.length];
+    c.soldier = i >= Math.max(2, Math.floor(members.length * .72)) && civ.military > 0;
+    if (c.soldier) c.profession = 'guard';
+    const wanted = c.soldier ? (civ.atWarWith.length ? civs.find(o => civ.atWarWith.includes(o.id)) : null) : civ.structures.find(st =>
+      (c.profession === 'farmer' && st.type === 'farm') || (c.profession === 'merchant' && st.type === 'market') ||
+      (c.profession === 'guard' && st.type === 'tower') || (c.profession === 'builder' && ['home','stone_hall','castle'].includes(st.type))
+    );
+    if (wanted && w.tick % 3 === c.id % 3) {
+      const dx = wanted.x - c.x, dy = wanted.y - c.y, d = Math.hypot(dx, dy);
+      if (d > 1.2) { const nx = c.x + dx / d * .055, ny = c.y + dy / d * .055;
+        if (isWalkable(tileAt(w, Math.round(nx), Math.round(ny)))) { c.x = nx; c.y = ny; c.moving = true; c.facing = dx >= 0 ? 1 : -1; }
+      }
+    }
+  });
+}
 export function updateCivilizations(w, civs, cs, effects, h) {
   const totals = countTypes(cs);
   for (const civ of civs) {
@@ -124,9 +143,12 @@ export function updateCivilizations(w, civs, cs, effects, h) {
       if (t === T.MOUNTAIN) stone += .65;
     }
     const fb = civ.priority === 'food' ? 1.5 : .8, mb = civ.priority === 'military' ? 1.6 : .8;
-    civ.food = Math.min(300, civ.food + food * fb * .09 - civ.population * .07);
-    civ.wood = Math.min(200, civ.wood + wood * .09);
-    civ.stone = Math.min(200, civ.stone + stone * .09);
+    // Farms turn nearby fertile land into a dependable food supply; markets improve the
+    // settlement's ability to turn surplus into useful building materials.
+    const farms = countOf(civ, 'farm'), markets = countOf(civ, 'market');
+    civ.food = Math.min(300, civ.food + food * fb * .09 + farms * .34 - civ.population * .07);
+    civ.wood = Math.min(200, civ.wood + wood * .09 + markets * .035);
+    civ.stone = Math.min(200, civ.stone + stone * .09 + markets * .02);
     if (civ.food < 0) { civ.food = 0; if (chance(.1) && members.length) pickRandom(members).hp -= 10; }
 
     const cap = POP_CAP[civ.stage] || 8;
@@ -139,9 +161,29 @@ export function updateCivilizations(w, civs, cs, effects, h) {
     }
 
     const advance = (stage, text) => { civ.stage = stage; logEvent(h, w, `${civ.name} ${text}`, 'good'); };
-    if (civ.wood >= 12 && civ.stage === 'camp' && members.length >= 3) { civ.wood -= 10; advance('shelters', 'built shelters.'); add(civ, w, 'shelter'); }
-    if (civ.wood >= 25 && civ.stage === 'shelters' && members.length >= 6) { civ.wood -= 18; advance('settlement', 'became a settlement.'); add(civ, w, 'home'); }
-    if (civ.stone >= 25 && civ.stage === 'settlement' && members.length >= 10) { civ.stone -= 20; advance('town', 'raised a stone hall.'); add(civ, w, 'stone_hall'); }
+    // Stage gates require both population and completed infrastructure; this prevents
+    // a kingdom from skipping its intended settlement development.
+    if (civ.stage === 'camp' && members.length >= 3 && civ.wood >= 12) {
+      civ.wood -= 10; add(civ, w, 'shelter'); add(civ, w, 'shelter'); advance('shelters', 'built its first shelters.');
+    }
+    else if (civ.stage === 'shelters' && members.length >= 5 && countOf(civ, 'shelter') >= 3 && civ.wood >= 24) {
+      civ.wood -= 18; add(civ, w, 'home'); add(civ, w, 'home'); advance('settlement', 'grew into a settlement.');
+    }
+    else if (civ.stage === 'settlement' && members.length >= 9 && countOf(civ, 'home') >= 3 && countOf(civ, 'farm') >= 1 && civ.stone >= 22) {
+      civ.stone -= 18; add(civ, w, 'stone_hall'); advance('town', 'became a town with a stone hall.');
+    }
+    else if (civ.stage === 'town' && members.length >= 18 && countOf(civ, 'home') >= 6 && countOf(civ, 'farm') >= 2 && countOf(civ, 'tower') >= 1 && civ.technology >= 2 && civ.food >= 90 && civ.wood >= 35 && civ.stone >= 35) {
+      civ.food -= 25; civ.wood -= 20; civ.stone -= 20; add(civ, w, 'market'); add(civ, w, 'tower'); advance('city', 'developed into a city.');
+    }
+    else if (civ.stage === 'city' && members.length >= 30 && civ.technology >= 4 && countOf(civ, 'market') >= 1 && countOf(civ, 'stone_hall') >= 2 && civ.food >= 150 && civ.wood >= 65 && civ.stone >= 90) {
+      civ.food -= 60; civ.wood -= 35; civ.stone -= 65; add(civ, w, 'castle'); advance('kingdom', 'established a mighty kingdom.');
+    }
+    civ.prosperity = Math.max(0, Math.min(100, civ.prosperity + (civ.food > 100 && civ.population > 8 ? .02 : -.01)));
+    if (civ.food > 110 && civ.wood > 30 && civ.stone > 25 && civ.technology < 7) {
+      civ.techProgress = (civ.techProgress || 0) + .002 + civ.prosperity / 50000;
+      if (civ.techProgress >= 1) { civ.techProgress = 0; civ.technology++; logEvent(h, w, `${civ.name} advanced its technology to level ${civ.technology}.`, 'good'); }
+    }
+    updateCitizenRoutines(civ, members, civs, w);
     maybeBuild(civ, w, effects, h);
 
     const pickSoldiers = n => members.slice().sort(() => Math.random() - .5).slice(0, n);
@@ -154,10 +196,6 @@ export function updateCivilizations(w, civs, cs, effects, h) {
       civ.stone -= 20; civ.military = Math.min(15, civ.military + 1);
       for (const m of pickSoldiers(4)) if (m.armor < 5) { m.armor++; m.defense++; }
       logEvent(h, w, `${civ.name} forged armor.`, 'good');
-    }
-    if (civ.food > 130 && civ.wood > 35 && civ.stone > 35 && civ.technology < 7 && chance(.008)) {
-      civ.technology++; civ.military = Math.min(15, civ.military + 1);
-      logEvent(h, w, `${civ.name} advanced technology.`, 'good');
     }
     // buildings caught in a fire may be lost
     for (let i = civ.structures.length - 1; i >= 0; i--) {
@@ -213,6 +251,19 @@ export function resolveWars(w, civs, cs, effects, h) {
     c.allies = [...new Set(c.allies || [])].filter(id => alive.has(id));
     c.atWarWith = [...new Set(c.atWarWith)].filter(id => alive.has(id));
   }
+  // Allied neighbouring settlements exchange surplus resources every in-game month.
+  if (w.tick % 30 === 0) {
+    for (let i = 0; i < civs.length; i++) for (let j = i + 1; j < civs.length; j++) {
+      const a = civs[i], b = civs[j];
+      if (!allied(a, b) || Math.hypot(a.x - b.x, a.y - b.y) > territoryRadius(a) + territoryRadius(b) + 10) continue;
+      let traded = false;
+      if (a.food > 100 && b.food < 65) { a.food -= 8; b.food += 8; traded = true; }
+      else if (b.food > 100 && a.food < 65) { b.food -= 8; a.food += 8; traded = true; }
+      if (a.wood > 45 && b.wood < 20) { a.wood -= 5; b.wood += 5; traded = true; }
+      else if (b.wood > 45 && a.wood < 20) { b.wood -= 5; a.wood += 5; traded = true; }
+      if (traded) logEvent(h, w, `${a.name} and ${b.name} exchanged supplies under their alliance.`, 'good');
+    }
+  }
   for (let i = 0; i < civs.length; i++) for (let j = i + 1; j < civs.length; j++) {
     const a = civs[i], b = civs[j];
     if (sameRealm(a, b)) continue;
@@ -246,18 +297,23 @@ export function resolveWars(w, civs, cs, effects, h) {
     if (!chance(.3)) continue;
     const win = power(a) > power(b) ? a : b, lose = win === a ? b : a;
     const casualties = (civ, n) => cs.filter(c => c.race === civ.race && Math.hypot(c.x - civ.x, c.y - civ.y) < 18)
-      .sort(() => Math.random() - .5).slice(0, n).forEach(c => { c.hp = 0; });
+      .sort((x, y) => Number(!!y.soldier) - Number(!!x.soldier) || Math.random() - .5)
+      .slice(0, n).forEach(c => { c.hp = 0; });
     casualties(lose, randomInt(1, 3));
     if (chance(.5)) casualties(win, 1);
     lose.military = Math.max(0, lose.military - 1);
     win.military = Math.min(15, win.military + 1);
+    // Sustained campaigns consume supplies; exhausted kingdoms are more likely to seek peace.
+    a.food = Math.max(0, a.food - 5); b.food = Math.max(0, b.food - 5);
+    a.warWeariness = Math.min(100, (a.warWeariness || 0) + 8);
+    b.warWeariness = Math.min(100, (b.warWeariness || 0) + 8);
     pushEffect(effects, 'battle', (a.x + b.x) / 2, (a.y + b.y) / 2, 20);
     pushEffect(effects, 'battle', lose.x, lose.y, 20);
     logEvent(h, w, `${win.name} defeated ${lose.name} in battle.`, 'warn');
     if (lose.military === 0 && win.military >= 6 && lose.population <= 6 && chance(.25)) { annex(win, lose, civs, w, h); continue; }
-    if (lose.military === 0 || chance(.05)) {
-      unlink(a, b, 'atWarWith');
-      logEvent(h, w, `${a.name} and ${b.name} made peace.`, 'good');
+    if (lose.military === 0 || (Math.max(a.warWeariness || 0, b.warWeariness || 0) >= 48 && chance(.22)) || chance(.025)) {
+      unlink(a, b, 'atWarWith'); a.warWeariness = Math.max(0, (a.warWeariness || 0) - 35); b.warWeariness = Math.max(0, (b.warWeariness || 0) - 35);
+      logEvent(h, w, `${a.name} and ${b.name} made peace after a costly campaign.`, 'good');
     }
   }
 }
