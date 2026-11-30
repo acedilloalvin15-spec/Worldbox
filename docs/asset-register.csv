@@ -1,0 +1,4 @@
+asset,origin,license_or_rights,path,modifications,status
+World preview map,OpenAI image generation,Original generated asset for this project,public/assets/world-preview.png,None,Included
+WorldForge app icon,Original project SVG,Original project asset,public/icons/worldforge.svg,None,Included
+Creature sprites and terrain tiles,Original project pixel-grid definitions,Project-authored code assets,src/ui/spritedata.js and src/ui/tiles.js,Rendered at runtime,Included
